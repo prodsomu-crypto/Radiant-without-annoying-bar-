@@ -496,9 +496,15 @@ double PerformanceMeter::systemCpuUsage()
 
     std::uint64_t total = 0;
     for (int i = 1; i <= 8; ++i)
-        total += (std::uint64_t) juce::jmax<juce::int64> (0, fields[i].getLargeIntValue());
-    const auto idle = (std::uint64_t) juce::jmax<juce::int64> (0, fields[4].getLargeIntValue())
-                    + (std::uint64_t) juce::jmax<juce::int64> (0, fields[5].getLargeIntValue());
+    {
+        const auto value = fields[i].getLargeIntValue();
+        if (value > 0)
+            total += (std::uint64_t) value;
+    }
+    const auto idleValue = fields[4].getLargeIntValue();
+    const auto waitValue = fields[5].getLargeIntValue();
+    const auto idle = (idleValue > 0 ? (std::uint64_t) idleValue : 0u)
+                    + (waitValue > 0 ? (std::uint64_t) waitValue : 0u);
 
     if (previousTotal == 0 || total <= previousTotal || idle < previousIdle)
     {
