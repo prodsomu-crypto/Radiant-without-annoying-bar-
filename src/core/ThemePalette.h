@@ -12,6 +12,7 @@ namespace lynx::themes
 {
 constexpr std::uint32_t defaultAccent = 0xffe5383b;     // LYNX red
 constexpr std::uint32_t defaultBackground = 0xff15161a; // the app background (token bg1)
+constexpr std::uint32_t defaultPitchLine = 0xffff9933;   // pitch guide drawn inside each Piano Roll note
 
 // Every themeable token of ui/Theme.h (ARGB).
 struct Palette
@@ -23,6 +24,7 @@ struct Palette
     std::uint32_t knobArc, knobTrack, stepOff, stepOffAlt, stepNote;
     std::uint32_t gridBar, gridBeat, gridStep, keyBlack, rowWhite, rowBlack;
     std::uint32_t noteSoft, noteHard, noteMuted, ledOff;
+    std::uint32_t pitchLine;
 
     bool operator== (const Palette&) const = default;
 };
@@ -83,8 +85,13 @@ struct Spec
     float imageOpacity = 1.0f;       // 0..1
     float dim = 0.0f;                // 0..1: darkens the image towards the backdrop colour
     std::string startupSound;        // audio file played at start instead of LYNX's own sound (empty = LYNX's; issue #12)
+    std::uint32_t pitchLine = defaultPitchLine; // Piano Roll pitch guide
 
-    bool isDefaultLook() const noexcept { return accent == defaultAccent && background == defaultBackground && workspace == 0 && image.empty(); }
+    bool isDefaultLook() const noexcept
+    {
+        return accent == defaultAccent && background == defaultBackground && workspace == 0 && image.empty()
+            && pitchLine == defaultPitchLine;
+    }
     bool operator== (const Spec&) const = default;
 };
 
