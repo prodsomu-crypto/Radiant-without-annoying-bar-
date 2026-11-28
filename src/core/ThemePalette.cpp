@@ -26,7 +26,8 @@ constexpr Palette builtIn {
     0xffe5383b, 0xfff2545a, 0xffc12a30, 0xff5c1f24, 0xffffffff, 0x2ee5383b,             // accent family
     0xffc5c9d1, 0xff444955, 0xff2a2d34, 0xff4c3f46, 0xffe8a3a6,                         // knobs, steps (alt: stepOffAlt below)
     0xff3a3e47, 0xff262930, 0xff1d1f24, 0xff17181c, 0xff1c1e23, 0xff16171b,             // grids, keys, rows
-    0xffb3545a, 0xffff6b6e, 0xff4a4e57, 0xff3a3e47                                      // notes, LED
+    0xffb3545a, 0xffff6b6e, 0xff4a4e57, 0xff3a3e47,                                     // notes, LED
+    defaultPitchLine
 };
 
 // A surface token for another background: the built-in step from bg1 to that token, applied to the new background
