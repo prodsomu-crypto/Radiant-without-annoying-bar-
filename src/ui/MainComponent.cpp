@@ -1234,9 +1234,6 @@ void MainComponent::resized()
         setupOverlay->setBounds (getLocalBounds());
         setupOverlay->toFront (false);
     }
-    if (androidCompact)
-        for (auto& button : panelButtons)
-            button.setVisible (false); // Compose's Material navigation owns compact panel switching.
 }
 
 void MainComponent::setAndroidCompactMode (bool compact)

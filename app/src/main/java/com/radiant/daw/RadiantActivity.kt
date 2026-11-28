@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -42,8 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -74,7 +71,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -603,20 +599,6 @@ private fun RadiantApp() {
                 )
             },
             */
-            bottomBar = {
-                if (singlePanel) {
-                    NavigationBar(containerColor = colors.surface) {
-                        editorPanels.forEachIndexed { index, panel ->
-                            NavigationBarItem(
-                                selected = selectedPanel == index,
-                                onClick = { selectedPanel = index },
-                                icon = { Icon(panel.icon, contentDescription = panel.title, modifier = Modifier.size(26.dp)) },
-                                label = { Text(panel.title, fontSize = 13.sp, lineHeight = 18.sp) },
-                            )
-                        }
-                    }
-                }
-            },
         ) { contentPadding ->
             AndroidView(
                 modifier = Modifier.fillMaxSize().padding(contentPadding),
