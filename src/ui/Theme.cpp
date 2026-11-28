@@ -398,6 +398,7 @@ void setPalette (const themes::Palette& p)
     gridBar = c (p.gridBar); gridBeat = c (p.gridBeat); gridStep = c (p.gridStep); keyBlack = c (p.keyBlack);
     rowWhite = c (p.rowWhite); rowBlack = c (p.rowBlack);
     noteSoft = c (p.noteSoft); noteHard = c (p.noteHard); noteMuted = c (p.noteMuted); ledOff = c (p.ledOff);
+    pitchLine = c (p.pitchLine);
 
     // the legacy names
     theme::window = bg1; theme::panel = bg2; theme::toolbar = bg3; theme::channelButton = bg4; theme::channelButtonSelected = bg6;
@@ -436,7 +437,7 @@ themes::Palette currentPalette()
     return { c (bg0), c (bg1), c (bg2), c (bg3), c (bg4), c (bg5), c (bg6), c (border), c (borderStrong), c (textPrimary), c (textSecondary),
              c (textDisabled), c (accent), c (accentHover), c (accentPressed), c (accentMuted), c (onAccent), c (selectionFill), c (knobArc),
              c (knobTrack), c (colour::stepOff), c (stepOffAlt), c (stepNote), c (gridBar), c (gridBeat), c (gridStep), c (keyBlack), c (rowWhite),
-             c (rowBlack), c (noteSoft), c (noteHard), c (noteMuted), c (ledOff) };
+             c (rowBlack), c (noteSoft), c (noteHard), c (noteMuted), c (ledOff), c (pitchLine) };
 }
 
 LookAndFeel::LookAndFeel()
