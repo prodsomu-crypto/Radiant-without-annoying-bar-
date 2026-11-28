@@ -70,6 +70,7 @@ inline juce::Colour rowBlack { 0xff16171b };     // rows of black keys
 inline juce::Colour noteSoft { 0xffb3545a };     // note colour at velocity 0
 inline juce::Colour noteHard { 0xffff6b6e };     // note colour at velocity 1
 inline juce::Colour noteMuted { 0xff4a4e57 };
+inline juce::Colour pitchLine { 0xffff9933 };      // adjustable per-note Piano Roll pitch guide
 inline juce::Colour audioClip { 0xff5a87b8 };
 } // namespace colour
 
