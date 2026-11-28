@@ -489,8 +489,8 @@ double PerformanceMeter::systemCpuUsage()
     // Aggregate CPU counters from /proc/stat. The first sample establishes a baseline; later samples
     // report whole-device busy time (all cores combined), excluding idle and iowait.
     static std::uint64_t previousTotal = 0, previousIdle = 0;
-    const auto line = juce::File ("/proc/stat").loadFileAsString().upToFirstOccurrenceOf ("\\n", false, false);
-    const auto fields = juce::StringArray::fromTokens (line, " \\t", "");
+    const auto line = juce::File ("/proc/stat").loadFileAsString().upToFirstOccurrenceOf ("\n", false, false);
+    const auto fields = juce::StringArray::fromTokens (line, " \t", "");
     if (fields.size() < 9 || fields[0] != "cpu")
         return -1.0;
 
