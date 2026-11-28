@@ -109,10 +109,12 @@ void apply (const themes::Spec& spec, bool save)
 
 void apply (const themes::Spec& spec, const themes::Palette& palette, bool save)
 {
+    auto themedPalette = palette;
+    themedPalette.pitchLine = spec.pitchLine;
     const auto before = theme::currentPalette();
     state() = spec;
-    theme::setPalette (palette);
-    refreshOpenWindows (before, palette);
+    theme::setPalette (themedPalette);
+    refreshOpenWindows (before, themedPalette);
     if (save)
     {
         if (spec == themes::Spec {})
@@ -131,7 +133,9 @@ void loadSaved()
     if (auto spec = loadFile (savedFile()))
     {
         state() = *spec;
-        theme::setPalette (themes::derivePalette (spec->accent, spec->background));
+        auto palette = themes::derivePalette (spec->accent, spec->background);
+        palette.pitchLine = spec->pitchLine;
+        theme::setPalette (palette);
         if (auto* look = dynamic_cast<theme::LookAndFeel*> (&juce::LookAndFeel::getDefaultLookAndFeel()))
             look->refreshColours();
     }
@@ -145,6 +149,7 @@ juce::String toJson (const themes::Spec& spec)
     o->setProperty ("name", juce::String::fromUTF8 (spec.name.c_str()));
     o->setProperty ("accent", juce::String (themes::toHex (spec.accent)));
     o->setProperty ("background", juce::String (themes::toHex (spec.background)));
+    o->setProperty ("pitchLine", juce::String (themes::toHex (spec.pitchLine)));
     o->setProperty ("workspace", spec.workspace == 0 ? juce::String ("auto") : juce::String (themes::toHex (spec.workspace)));
     o->setProperty ("image", juce::String::fromUTF8 (spec.image.c_str()));
     o->setProperty ("fit", juce::String (themes::imageFitId (spec.fit)));
@@ -167,6 +172,8 @@ std::optional<themes::Spec> fromJson (const juce::String& json)
     spec.accent = argb;
     if (themes::parseHex (v["background"].toString().toStdString(), argb))
         spec.background = argb;
+    if (themes::parseHex (v["pitchLine"].toString().toStdString(), argb))
+        spec.pitchLine = argb;
     if (themes::parseHex (v["workspace"].toString().toStdString(), argb))
         spec.workspace = argb;
     if (v["name"].toString().isNotEmpty())
@@ -357,7 +364,7 @@ public:
     ThemePage() : spec (current())
     {
         for (auto* c : std::initializer_list<juce::Component*> { &presetTitle, &presetBox, &importButton, &exportButton, &savePreset, &resetButton,
-                                                                 &presetNote, &coloursTitle, &accentWell, &backgroundWell, &workspaceWell, &autoWorkspace,
+                                                                 &presetNote, &coloursTitle, &accentWell, &backgroundWell, &workspaceWell, &pitchLineWell, &autoWorkspace,
                                                                  &picker, &contrastNote, &imageTitle, &imageButton, &removeImage, &imageName, &fitLabel,
                                                                  &fitBox, &opacityLabel, &opacitySlider, &dimLabel, &dimSlider, &imageListLabel, &imageList,
                                                                  &openBackgrounds, &imageNote, &soundTitle, &soundName, &soundButton, &soundPlay,
@@ -396,7 +403,7 @@ public:
         exportButton.setTooltip (tr ("Save the current theme as a .lynxtheme file"));
         savePreset.setTooltip (tr ("Keep the current theme in the preset list"));
 
-        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell })
+        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell, &pitchLineWell })
             w->onClick = [this, w] { select (w); };
         autoWorkspace.setButtonText (tr ("Automatic workspace color (follows the background)"));
         autoWorkspace.onClick = [this] {
@@ -410,8 +417,10 @@ public:
                     s.accent = argb;
                 else if (selected == &backgroundWell)
                     s.background = argb;
-                else
+                else if (selected == &workspaceWell)
                     s.workspace = argb;
+                else
+                    s.pitchLine = argb;
             }, false);
         };
 
@@ -478,6 +487,7 @@ private:
             r.removeFromLeft (8);
             workspaceWell.setBounds (r);
         }
+        pitchLineWell.setBounds (row (44).withWidth (juce::jmin (260, area.getWidth())));
         picker.setBounds (row (picker.preferredHeight()).withWidth (juce::jmin (area.getWidth(), 520)));
         autoWorkspace.setBounds (row (24));
         contrastNote.setBounds (row (18));
@@ -541,7 +551,7 @@ private:
     void select (ColourWell* well)
     {
         selected = well;
-        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell })
+        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell, &pitchLineWell })
             w->setToggleState (w == well, juce::dontSendNotification);
         picker.setOriginal (well->colour);
         picker.setColour (well->colour, false);
@@ -553,10 +563,11 @@ private:
         backgroundWell.colour = juce::Colour (spec.background);
         workspaceWell.colour = juce::Colour (themes::workspaceColour (spec));
         workspaceWell.note = spec.workspace == 0 ? tr ("Automatic") : juce::String();
+        pitchLineWell.colour = juce::Colour (spec.pitchLine);
         autoWorkspace.setToggleState (spec.workspace == 0, juce::dontSendNotification);
         if (refreshPicker && selected != nullptr)
             picker.setColour (selected->colour, false);
-        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell })
+        for (auto* w : { &accentWell, &backgroundWell, &workspaceWell, &pitchLineWell })
             w->repaint();
 
         const auto palette = themes::derivePalette (spec.accent, spec.background);
@@ -575,7 +586,7 @@ private:
         for (const auto& t : themes::builtInThemes())
         {
             presetBox.addItem (juce::String::fromUTF8 (t.name.c_str()) + (id == 1 ? " " + tr ("(default)") : juce::String()), id);
-            if (t.accent == spec.accent && t.background == spec.background && chosen == 0)
+            if (t.accent == spec.accent && t.background == spec.background && t.pitchLine == spec.pitchLine && chosen == 0)
                 chosen = id;
             ++id;
         }
@@ -743,7 +754,8 @@ private:
     juce::TextButton openBackgrounds { tr ("Open folder") }, soundButton { tr ("Choose sound...") }, soundPlay { tr ("Play") },
         soundDefault { tr ("Default") };
     SectionTitle soundTitle { tr ("Startup sound") };
-    ColourWell accentWell { tr ("Accent color") }, backgroundWell { tr ("Background") }, workspaceWell { tr ("Workspace") };
+    ColourWell accentWell { tr ("Accent color") }, backgroundWell { tr ("Background") }, workspaceWell { tr ("Workspace") },
+        pitchLineWell { tr ("Pitch lines") };
     ColourWell* selected = nullptr;
     juce::ToggleButton autoWorkspace;
     ui::ColourPicker picker;
