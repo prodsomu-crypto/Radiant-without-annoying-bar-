@@ -1080,6 +1080,8 @@ void MainComponent::resized()
             {
                 case Group::transport:
                     hide ({ &patternModeButton, &songModeButton, &playButton, &stopButton, &recordButton, &tempoDisplay, &tapTempoButton, &timeDisplay, &songPosition });
+                    if (androidCompact)
+                        hide ({ &perfMeter });
                     break;
                 case Group::master: hide ({ &masterVolume, &masterPitch }); break;
                 case Group::record: hide ({ &metronomeButton, &typingPianoButton, &recordMenuButton, &countInButton, &waitInputButton, &blendButton, &loopRecordButton, &stepEditButton, &punchButton, &midiLight }); break;
@@ -1090,7 +1092,10 @@ void MainComponent::resized()
                     hide ({ &pluginPickerButton });
                     break;
                 case Group::file: hide ({ &newButton, &openButton, &saveButton, &exportButton }); break;
-                case Group::meters: hide ({ &perfMeter }); break;
+                case Group::meters:
+                    if (! androidCompact)
+                        hide ({ &perfMeter }); // compact Android embeds the bars in the transport group
+                    break;
                 case Group::output: hide ({ &output }); break;
                 case Group::count_: break;
             }
@@ -1126,12 +1131,19 @@ void MainComponent::resized()
                 }
 
                 panel.removeFromLeft (4);
-                const auto displays = juce::Rectangle<int> (panel.getX(), row1 + 3, panel.getWidth(), 2 * h - 6);
+                auto displays = juce::Rectangle<int> (panel.getX(), row1 + 3, panel.getWidth(), 2 * h - 6);
+                const int shownTimeWidth = juce::jmax (48, timeWidth - (androidCompact ? 18 : 0));
+                if (androidCompact)
+                {
+                    const auto meterSlot = displays.removeFromRight (18);
+                    put (perfMeter, meterSlot.reduced (1, 2));
+                }
                 const auto displayHeight = displays.getHeight() - 10;
                 put (tempoDisplay, displays.withWidth (tempoWidth).withHeight (displayHeight));
                 put (tapTempoButton, displays.withTrimmedLeft (tempoWidth + 2).withWidth (tapWidth).withHeight (displayHeight));
-                put (timeDisplay, displays.withTrimmedLeft (tempoWidth + 2 + tapWidth + 4).withWidth (timeWidth).withHeight (displayHeight));
-                put (songPosition, displays.withTop (displays.getY() + displayHeight + 1).withWidth (tempoWidth + 2 + tapWidth + 4 + timeWidth));
+                put (timeDisplay, displays.withTrimmedLeft (tempoWidth + 2 + tapWidth + 4).withWidth (shownTimeWidth).withHeight (displayHeight));
+                put (songPosition, displays.withTop (displays.getY() + displayHeight + 1)
+                                      .withWidth (tempoWidth + 2 + tapWidth + 4 + shownTimeWidth));
                 break;
             }
             case Group::master: // master volume beside master pitch, each a big knob with its name and value under it
@@ -1207,11 +1219,6 @@ void MainComponent::resized()
     if (updateBar.isVisible())
         updateBar.setBounds (below.removeFromTop (updater::UpdateBar::height));
     perfMeter.setCompactReadout (androidCompact);
-    if (androidCompact)
-    {
-        perfMeter.setVisible (true);
-        perfMeter.setBounds (below.removeFromTop (28).reduced (8, 2));
-    }
     if (deviceRackOpen)
     {
         deviceRack.setVisible (true);
