@@ -1001,7 +1001,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             const auto x0 = (float) tickToX ((double) n.start), nw = juce::jmax (4.0f, (float) (n.length * pixelsPerTick) - 1.0f);
             if (x0 + nw < (float) grid.getX() || x0 > (float) grid.getRight()) continue;
             const auto baseY = (float) keyToY (n.key) + (float) rowHeight * 0.5f;
-            const auto pitchCol = juce::Colour (0xffff9933);
+            const auto pitchCol = theme::colour::pitchLine;
             const auto exprCol = juce::Colour (0xff28e0a0);
             const auto ny0 = (float) keyToY (n.key) + 1.0f, nyh = (float) rowHeight - 2.0f;
             auto yExp = [&] (float v) { return ny0 + (1.0f - juce::jlimit (0.0f, 1.0f, v)) * (nyh - 4.0f) + 2.0f; };
