@@ -139,6 +139,9 @@ class PerformanceMeter final : public juce::Component,
 {
 public:
     void setValues (double cpu01, std::int64_t memoryBytes, int polyphony);
+    void setCompactReadout (bool compact) { if (compactReadout != compact) { compactReadout = compact; repaint(); } }
+    void setSystemCpuUsage (double cpu01);
+    static double systemCpuUsage(); // whole-device load on Android; -1 when unavailable
     // Real-time health (REA round 87): callbacks that missed their deadline (the crackles), the highest load since
     // the last update and the heaviest channels / effects ("name 12%").
     // `deviceUnderruns`: the driver's own count (−1: it does not report one), shown like FL's "N underruns".
@@ -159,8 +162,10 @@ private:
     juce::StringArray heaviest;
     juce::uint32 lastGlitchAt = 0; // ms counter of the last new over-deadline callback (0 = none)
     double cpu = 0.0, cpuSmoothed = 0.0;
+    double systemCpu = -1.0, systemCpuSmoothed = -1.0;
     std::int64_t memory = 0;
     int voices = 0, peakVoices = 0;
+    bool compactReadout = false;
 };
 
 // The output: a display of what is heard and a peak meter (red after clipping, for a while). Like FL's

@@ -56,7 +56,12 @@ public:
         dockButton.onClick = [this] { owner.setDetached (panel, false); };
         dockButton.setTooltip (tr ("Dock the panel back into the main window"));
         maximiseButton.onClick = [this] { owner.toggleMaximised (panel); };
-        closeButton.onClick = [this] { owner.hide (panel); };
+        closeButton.onClick = [this] {
+            if (owner.isMobileMode())
+                owner.showOnlyPanel (Panel::playlist);
+            else
+                owner.hide (panel);
+        };
         closeButton.setTooltip (tr ("Close the panel (its F-key shows it again)"));
         ui::setQuickTip (menuButton, tr ("Window options"));
         ui::setQuickTip (dockButton, tr ("Dock"));
@@ -129,7 +134,7 @@ public:
         const auto detached = owner.isDetached (panel);
         dockButton.setVisible (detached && ! owner.isMobileMode());
         maximiseButton.setVisible (! detached && ! owner.isMobileMode());
-        closeButton.setVisible (! owner.isMobileMode());
+        closeButton.setVisible (true); // keep a reachable close control on compact phone screens
         maximiseButton.setIcon (owner.isMaximised (panel) ? Icon::restore : Icon::maximise);
         maximiseButton.setTooltip (owner.isMaximised (panel) ? tr ("Restore the panel size (double-click the title)")
                                                               : tr ("Maximize the panel (double-click the title)"));
@@ -158,7 +163,12 @@ public:
         const auto detached = owner.isDetached (panel);
         menu.addItem (tr ("Detached (own window)"), true, detached, [this, detached] { owner.setDetached (panel, ! detached); });
         menu.addItem (tr ("Maximized"), ! detached, owner.isMaximised (panel), [this] { owner.toggleMaximised (panel); });
-        menu.addItem (tr ("Close"), [this] { owner.hide (panel); });
+        menu.addItem (tr ("Close"), [this] {
+            if (owner.isMobileMode())
+                owner.showOnlyPanel (Panel::playlist);
+            else
+                owner.hide (panel);
+        });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton)
                                                        .withParentComponent (&owner));
     }

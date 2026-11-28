@@ -469,6 +469,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     workspace.onPanelMenu = [this] (Panel panel, juce::PopupMenu& menu) { addPanelMenuItems (panel, menu); };
     workspace.onFocusChanged = [this] (Panel panel) {
+        if (androidCompact)
+            androidPanel = (int) panel; // title-bar close on mobile returns to the focused Playlist panel
         refreshPanelButtons();
         // another panel took over (a click, F5..F9): the Browser's search box gives the keys back (issue #9)
         if (panel != Panel::browser)
@@ -962,6 +964,9 @@ void MainComponent::resized()
             visible = toolbarlayout::fit (narrow, widths, gap, room, minHint);
         }
     }
+    if (androidCompact)
+        visible[(std::size_t) Group::meters] = false; // the three mobile readouts have their own slim row below
+
     if (! toolbarLayout.visible) // Ctrl+F11: only the menu and the hint bar, on one row
         visible.fill (false);
     panelBounds = {};
@@ -1201,6 +1206,12 @@ void MainComponent::resized()
     auto below = getLocalBounds().withTrimmedTop (toolbarHeight + tray);
     if (updateBar.isVisible())
         updateBar.setBounds (below.removeFromTop (updater::UpdateBar::height));
+    perfMeter.setCompactReadout (androidCompact);
+    if (androidCompact)
+    {
+        perfMeter.setVisible (true);
+        perfMeter.setBounds (below.removeFromTop (28).reduced (8, 2));
+    }
     if (deviceRackOpen)
     {
         deviceRack.setVisible (true);
@@ -4318,6 +4329,7 @@ void MainComponent::timerCallback()
         const auto held = (int) heldKeys.size();
         const auto notes = playing ? songstats::soundingNotes (engine.getSong(), transport.positionTicks.load()) : 0;
         perfMeter.setValues (engine.getDeviceManager().getCpuUsage(), toolbar::PerformanceMeter::processMemoryBytes(), notes + held);
+        perfMeter.setSystemCpuUsage (toolbar::PerformanceMeter::systemCpuUsage());
         const auto rt = engine.getRtStats().snapshot();
         juce::StringArray heaviest;
         for (const auto& u : engine.getHeaviestUnits())

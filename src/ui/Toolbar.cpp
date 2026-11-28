@@ -473,6 +473,52 @@ void PerformanceMeter::setValues (double cpu01, std::int64_t memoryBytes, int po
     repaint();
 }
 
+void PerformanceMeter::setSystemCpuUsage (double cpu01)
+{
+    systemCpu = cpu01;
+    if (cpu01 < 0.0)
+        systemCpuSmoothed = -1.0;
+    else
+        systemCpuSmoothed = systemCpuSmoothed < 0.0 ? cpu01 : systemCpuSmoothed * 0.75 + cpu01 * 0.25;
+    repaint();
+}
+
+double PerformanceMeter::systemCpuUsage()
+{
+#if JUCE_ANDROID
+    // Aggregate CPU counters from /proc/stat. The first sample establishes a baseline; later samples
+    // report whole-device busy time (all cores combined), excluding idle and iowait.
+    static std::uint64_t previousTotal = 0, previousIdle = 0;
+    const auto line = juce::File ("/proc/stat").loadFileAsString().upToFirstOccurrenceOf ("\\n", false, false);
+    const auto fields = juce::StringArray::fromTokens (line, " \\t", "");
+    if (fields.size() < 9 || fields[0] != "cpu")
+        return -1.0;
+
+    std::uint64_t total = 0;
+    for (int i = 1; i <= 8; ++i)
+        total += (std::uint64_t) juce::jmax<juce::int64> (0, fields[i].getLargeIntValue());
+    const auto idle = (std::uint64_t) juce::jmax<juce::int64> (0, fields[4].getLargeIntValue())
+                    + (std::uint64_t) juce::jmax<juce::int64> (0, fields[5].getLargeIntValue());
+
+    if (previousTotal == 0 || total <= previousTotal || idle < previousIdle)
+    {
+        previousTotal = total;
+        previousIdle = idle;
+        return -1.0;
+    }
+
+    const auto elapsedTotal = total - previousTotal;
+    const auto elapsedIdle = idle - previousIdle;
+    previousTotal = total;
+    previousIdle = idle;
+    if (elapsedTotal == 0 || elapsedIdle > elapsedTotal)
+        return -1.0;
+    return juce::jlimit (0.0, 1.0, (double) (elapsedTotal - elapsedIdle) / (double) elapsedTotal);
+#else
+    return -1.0;
+#endif
+}
+
 void PerformanceMeter::setRealtime (std::uint64_t over, std::uint64_t late, double peak, const juce::StringArray& units, int device)
 {
     const auto count = RtStats::underrunCount (over, late, device);
@@ -491,6 +537,50 @@ void PerformanceMeter::paint (juce::Graphics& g)
 {
     using namespace theme;
     auto area = getLocalBounds();
+
+    if (compactReadout)
+    {
+        auto columns = area.reduced (6, 2);
+        const int gap = 8;
+        const int columnWidth = juce::jmax (1, (columns.getWidth() - 2 * gap) / 3);
+        const juce::Font caption (font (type::caption - 1.0f, true)), number (font (type::caption));
+        const auto totalMemory = (double) juce::SystemStats::getMemorySizeInMegabytes() * 1024.0 * 1024.0;
+
+        auto drawMeter = [&] (juce::Rectangle<int> cell, const juce::String& label, const juce::String& value, double amount)
+        {
+            auto heading = cell.removeFromTop (12);
+            g.setFont (caption);
+            g.setColour (colour::textDisabled);
+            g.drawText (label, heading.removeFromLeft (juce::jmin (34, heading.getWidth())), juce::Justification::centredLeft, false);
+            g.setFont (number);
+            g.setColour (colour::textSecondary);
+            g.drawText (value, heading, juce::Justification::centredRight, false);
+
+            auto bar = cell.removeFromTop (6).reduced (1, 1).toFloat();
+            g.setColour (colour::bg0);
+            g.fillRoundedRectangle (bar, 2.0f);
+            const auto load = (float) juce::jlimit (0.0, 1.0, amount);
+            if (load > 0.0f)
+            {
+                g.setColour (load < 0.6f ? colour::meterLow : load < 0.85f ? colour::meterMid : colour::meterClip);
+                g.fillRoundedRectangle (bar.withWidth (juce::jmax (2.0f, bar.getWidth() * load)), 2.0f);
+            }
+        };
+
+        auto first = columns.removeFromLeft (columnWidth);
+        drawMeter (first, tr ("CPU"), systemCpuSmoothed >= 0.0 ? juce::String (juce::roundToInt (systemCpuSmoothed * 100.0)) + "%" : juce::String ("--"),
+                   systemCpuSmoothed);
+        columns.removeFromLeft (gap);
+        auto second = columns.removeFromLeft (columnWidth);
+        drawMeter (second, tr ("DSP"), juce::String (juce::roundToInt (cpuSmoothed * 100.0)) + "%", cpuSmoothed);
+        columns.removeFromLeft (gap);
+        const auto ramRatio = totalMemory > 0.0 && memory > 0 ? (double) memory / totalMemory : -1.0;
+        drawMeter (columns, tr ("RAM"), memory > 0 ? juce::String (juce::roundToInt ((double) memory / (1024.0 * 1024.0))) + " MB"
+                                                   : juce::String ("--"),
+                   ramRatio);
+        return;
+    }
+
     auto row1 = area.removeFromTop (area.getHeight() / 2).reduced (0, 4);
     auto row2 = area.reduced (0, 4);
     const juce::Font caption (font (type::caption - 1.0f, true)), number (font (type::caption));
@@ -1527,6 +1617,8 @@ ui::Hint EditOverlay::hintAt (juce::Point<int> p)
  #define PSAPI_VERSION 2 // GetProcessMemoryInfo from kernel32 (K32GetProcessMemoryInfo): no extra library
  #include <windows.h>
  #include <psapi.h>
+#elif JUCE_LINUX || JUCE_ANDROID
+ #include <unistd.h>
 #endif
 
 std::int64_t lynx::toolbar::PerformanceMeter::processMemoryBytes()
@@ -1536,10 +1628,11 @@ std::int64_t lynx::toolbar::PerformanceMeter::processMemoryBytes()
     if (GetProcessMemoryInfo (GetCurrentProcess(), &counters, sizeof (counters)))
         return (std::int64_t) counters.WorkingSetSize;
     return 0;
-#elif JUCE_LINUX
-    // resident pages, from /proc
+#elif JUCE_LINUX || JUCE_ANDROID
+    // resident pages, from /proc (use the actual page size: newer Android devices may use 16 KB pages).
     const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/self/statm").loadFileAsString(), " ", "");
-    return fields.size() > 1 ? (std::int64_t) fields[1].getLargeIntValue() * 4096 : 0;
+    const auto pageSize = sysconf (_SC_PAGESIZE);
+    return fields.size() > 1 ? (std::int64_t) fields[1].getLargeIntValue() * (pageSize > 0 ? pageSize : 4096) : 0;
 #else
     return 0;
 #endif
