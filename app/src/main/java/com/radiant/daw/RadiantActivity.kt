@@ -741,14 +741,16 @@ private fun RadiantApp() {
     }
 
     MaterialTheme(colorScheme = colors) {
-        WindowInsetsControllerCompat(
-            activity.window,
-            view,
-        ).apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
+        LaunchedEffect(dark) {
+            WindowInsetsControllerCompat(
+                activity.window,
+                view,
+            ).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
         }
 
         BackHandler(enabled = true) {
