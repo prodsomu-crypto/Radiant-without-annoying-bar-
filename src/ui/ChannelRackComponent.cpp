@@ -152,6 +152,7 @@ ChannelRackComponent::ChannelRackComponent (AudioEngine& e)
 {
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
+    setOpaque (true); // paint() fills the complete rack surface
     engine.addChangeListener (this);
     engine.getLevelsBroadcaster().addChangeListener (this);
     previews.setSender ([this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on); });
