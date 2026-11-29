@@ -337,6 +337,53 @@ std::vector<Preset> beepMapBank()
         b.scale = 0, b.frequency = 4800, b.length = 2600, b.grainy = true, b.widen = true;
         return b.state (p);
     }));
+    for (int i = 0; i < 10; ++i)
+    {
+        std::string registration (9, '0');
+        for (int d = 0; d < 9; ++d)
+        {
+            const int level = d < 3 ? 8 - ((i + d) % 4) : (d < 6 ? (i + d) % 5 : (i + d) % 3);
+            registration[(std::size_t) d] = (char) ('0' + level);
+        }
+        bank.push_back (make ((std::string ("Factory Drawbar Voice ") + std::to_string (i + 1)).c_str(), "Organ", { "factory", "organ", "drawbar" },
+            [registration, i] { return organ (registration.c_str(), 240 + 110 * i, (i % 2) == 0, 0.36f + 0.012f * (float) i); }));
+        std::vector<Partial> partials;
+        for (int k = 1; k <= 7 + (i % 3); ++k)
+            partials.push_back ({ 2 * k, 0.42f / (float) k, 0.72f + 0.025f * (float) (i % 8) });
+        bank.push_back (make ((std::string ("Factory Plucked Spectrum ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "bass", "additive" },
+            [partials, i] { return struck (64, partials, 18 + 2 * i, 750 + 120 * i, (i % 2) == 0, 4200 + 440 * i); }));
+        std::vector<Partial> bell;
+        bell.push_back ({ 2 + (i % 3), 0.22f, 0.93f });
+        bell.push_back ({ 5 + (i % 4), 0.38f, 0.88f });
+        bell.push_back ({ 11 + (i % 5), 0.18f, 0.79f });
+        bell.push_back ({ 19 + (i % 7), 0.12f, 0.7f });
+        bell.push_back ({ 29 + (i % 8), 0.07f, 0.61f });
+        bank.push_back (make ((std::string ("Factory Alloy Bell ") + std::to_string (i + 1)).c_str(), "Keys", { "factory", "bell", "inharmonic" },
+            [bell, i] { return struck (64, bell, 22 + i, 1500 + 180 * i, (i % 3) == 0, 5200 + 360 * i); }));
+        bank.push_back (make ((std::string ("Factory Breathing Harmonics ") + std::to_string (i + 1)).c_str(), "Pad", { "factory", "pad", "morph" },
+            [i] {
+                constexpr int w = 12, h = 64;
+                Picture p (w, h);
+                for (int x = 0; x < w; ++x)
+                {
+                    const float t = 0.5f - 0.5f * std::cos (6.2831853f * (float) x / (float) w);
+                    for (int k = 1; k <= 8; ++k)
+                    {
+                        const float base = (0.42f / (float) k) * (0.8f + 0.015f * (float) i);
+                        const float level = base * (k % 2 == 0 ? 0.18f + 0.78f * t : 1.0f - 0.22f * t);
+                        p.set (x, noteHarmonicRow (k, h), level * (1.0f - 0.08f * t), level * (1.0f + 0.08f * t));
+                    }
+                }
+                Beep b; b.scale = 2, b.frequency = 4200 + 360 * i, b.length = 4096, b.widen = true;
+                return b.state (p);
+            }));
+        const std::vector<int> scale = i % 2 == 0 ? std::vector<int> { 0, 2, 4, 7, 9, 12 } : std::vector<int> { 0, 3, 5, 7, 10, 12 };
+        std::vector<std::vector<int>> steps;
+        for (int step = 0; step < 6 + (i % 3); ++step)
+            steps.push_back ({ scale[(std::size_t) ((step + i) % scale.size())] + ((step / 4) * 12) });
+        bank.push_back (make ((std::string ("Factory Modal Arp ") + std::to_string (i + 1)).c_str(), "Arp", { "factory", "arpeggio", "modal" },
+            [steps, i] { return sequence (steps, 1800 + 220 * i, true, (i % 2) == 0, 0.84f - 0.012f * (float) i); }));
+    }
     return bank;
 }
 } // namespace lynx::banks

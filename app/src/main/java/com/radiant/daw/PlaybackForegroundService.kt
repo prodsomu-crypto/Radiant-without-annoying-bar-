@@ -30,16 +30,6 @@ class PlaybackForegroundService : Service() {
         var microphoneActive: Boolean = false
             private set
 
-        @Volatile
-        private var cleanSessionWhenStopped = false
-
-        fun deferCleanSessionUntilAudioStops() {
-            cleanSessionWhenStopped = true
-        }
-
-        fun cancelDeferredCleanSession() {
-            cleanSessionWhenStopped = false
-        }
     }
 
     private lateinit var audioManager: AudioManager
@@ -117,11 +107,16 @@ class PlaybackForegroundService : Service() {
         focusRequest?.let(audioManager::abandonAudioFocusRequest)
         focusRequest = null
         stopForeground(STOP_FOREGROUND_REMOVE)
-        if (cleanSessionWhenStopped) {
-            cleanSessionWhenStopped = false
-            NativeBridge.endAndroidSession()
-        }
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiping Radiant from Recents is also an explicit close; Home/background remains unaffected.
+        NativeBridge.stopPlayback()
+        NativeBridge.setAudioRecordingArmed(false)
+        NativeBridge.endAndroidSession()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -46,4 +46,30 @@ class BackgroundPlaybackServiceTest {
             }
         }
     }
+
+    @Test
+    fun playbackStopsWhenActivityIsFinished() {
+        ActivityScenario.launch(RadiantActivity::class.java).use { scenario ->
+            scenario.onActivity { NativeBridge.play() }
+
+            val startDeadline = SystemClock.elapsedRealtime() + 10_000
+            while (SystemClock.elapsedRealtime() < startDeadline &&
+                (!NativeBridge.isTransportPlaying() || !PlaybackForegroundService.active)
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertTrue("The native transport did not start", NativeBridge.isTransportPlaying())
+            assertTrue("Playback did not start its foreground service", PlaybackForegroundService.active)
+
+            scenario.onActivity { it.finish() }
+            val stopDeadline = SystemClock.elapsedRealtime() + 5_000
+            while (SystemClock.elapsedRealtime() < stopDeadline &&
+                (NativeBridge.isTransportPlaying() || PlaybackForegroundService.active)
+            ) {
+                SystemClock.sleep(100)
+            }
+            assertFalse("Audio transport continued after the activity was closed", NativeBridge.isTransportPlaying())
+            assertFalse("Playback service remained active after the activity was closed", PlaybackForegroundService.active)
+        }
+    }
 }

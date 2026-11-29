@@ -218,7 +218,7 @@ TEST (design168p_banks_play_clean)
                              InstrumentKind::drumaxx, InstrumentKind::drumsynth })
     {
         const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 2);
+        CHECK (bank.size() >= 60);
         CHECK (! bank.empty() && (bank.front().name == "Init" || kind == InstrumentKind::drumaxx || kind == InstrumentKind::drumsynth));
         std::set<std::string> names;
         for (int i = 0; i < (int) bank.size(); ++i)

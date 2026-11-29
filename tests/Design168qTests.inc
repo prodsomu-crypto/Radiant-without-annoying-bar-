@@ -19,6 +19,25 @@ std::vector<Preset> beepMapBank();   // core/BeepMapBank.cpp
 std::vector<Preset> granulizerBank(); // core/GranulizerBank.cpp
 } // namespace lynx::banks
 
+TEST (factory_instrument_banks_have_50_plus_new_presets)
+{
+    using namespace lynx;
+    const InstrumentKind kinds[] = {
+        InstrumentKind::toxic, InstrumentKind::poizone, InstrumentKind::fruitkick, InstrumentKind::plucked,
+        InstrumentKind::drumpad, InstrumentKind::sakura, InstrumentKind::drumaxx, InstrumentKind::drumsynth,
+        InstrumentKind::harmless, InstrumentKind::dx10, InstrumentKind::simsynth, InstrumentKind::beepmap,
+        InstrumentKind::granulizer
+    };
+    for (const auto kind : kinds)
+    {
+        const auto& bank = banks::bankOf (kind);
+        CHECK (bank.size() >= 60);
+        std::set<std::string> names;
+        for (const auto& preset : bank)
+            CHECK (names.insert (preset.name).second);
+    }
+}
+
 namespace design168q
 {
 constexpr double twoPi = 6.283185307179586;
@@ -250,7 +269,7 @@ TEST (design168q_banks_play_clean)
     using namespace design168q;
     // BeepMap: a held note, then a three-note chord (each preset is drawn to stay under 0.55 per note)
     const auto& beeps = banks::beepMapBank();
-    CHECK (beeps.size() >= 16);
+    CHECK (beeps.size() >= 60);
     std::set<std::string> names, categories;
     for (const auto& preset : beeps)
     {
@@ -277,7 +296,7 @@ TEST (design168q_banks_play_clean)
     // Granulizer: settings over the channel's own sample
     const auto sample = testSample();
     const auto& grains = banks::granulizerBank();
-    CHECK (grains.size() >= 10);
+    CHECK (grains.size() >= 60);
     names.clear();
     for (const auto& preset : grains)
     {

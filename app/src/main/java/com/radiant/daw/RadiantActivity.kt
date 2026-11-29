@@ -372,7 +372,6 @@ class RadiantActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        PlaybackForegroundService.cancelDeferredCleanSession()
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
@@ -403,11 +402,12 @@ class RadiantActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (isFinishing && !isChangingConfigurations) {
-            if (NativeBridge.isTransportPlaying() || NativeBridge.isAudioRecordingArmed()) {
-                PlaybackForegroundService.deferCleanSessionUntilAudioStops()
-            } else {
-                NativeBridge.endAndroidSession()
-            }
+            // Home / app switching only calls onStop(), so normal background playback remains available.
+            // A real Activity finish is an explicit close: stop native transport and release the Android session.
+            NativeBridge.stopPlayback()
+            NativeBridge.setAudioRecordingArmed(false)
+            stopService(Intent(this, PlaybackForegroundService::class.java))
+            NativeBridge.endAndroidSession()
         }
         super.onDestroy()
     }

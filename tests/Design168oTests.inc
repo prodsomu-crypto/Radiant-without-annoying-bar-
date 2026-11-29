@@ -141,7 +141,7 @@ TEST (design168o_banks_play_clean)
     for (const auto kind : { InstrumentKind::harmless, InstrumentKind::dx10, InstrumentKind::simsynth })
     {
         const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 12);
+        CHECK (bank.size() >= 60);
         std::set<std::string> names;
         for (const auto& preset : bank)
         {
