@@ -394,6 +394,10 @@ std::string locateFlSample (const std::string& flPath, const FlPathRoots& roots,
         auto base = projectFolder;
         while (! base.empty() && (base.back() == '\\' || base.back() == '/'))
             base.pop_back();
+        // A project can be staged in an Android app-private POSIX folder. Keep the project's
+        // separator when appending FL's Windows-spelled path tail; backslash is not a separator
+        // on Android, macOS or Linux.
+        const auto separator = base.find ('\\') != std::string::npos && base.find ('/') == std::string::npos ? '\\' : '/';
         std::string tail;
         auto rest = path;
         for (int depth = 0; depth < 4; ++depth)
@@ -402,8 +406,8 @@ std::string locateFlSample (const std::string& flPath, const FlPathRoots& roots,
             const auto part = slash == std::string::npos ? rest : rest.substr (slash + 1);
             if (part.empty() || part.find (':') != std::string::npos)
                 break;
-            tail = tail.empty() ? part : part + "\\" + tail;
-            candidates.push_back (base + "\\" + tail);
+            tail = tail.empty() ? part : part + separator + tail;
+            candidates.push_back (base + separator + tail);
             if (slash == std::string::npos)
                 break;
             rest = rest.substr (0, slash);
