@@ -24,6 +24,19 @@ juce::Font uiFont (float size, bool bold = false)
     return juce::Font (font (size, bold));
 }
 
+// A single short-lived animator adds a restrained fade to Android popup surfaces.
+// It is idle between openings, so playback and normal editor interaction add no timer work.
+void fadePopupOpen (juce::Component& window)
+{
+#if JUCE_ANDROID
+    static juce::ComponentAnimator animator;
+    if (window.isOnDesktop())
+        animator.fadeIn (&window, 90);
+#else
+    juce::ignoreUnused (window);
+#endif
+}
+
 // A text that drawFittedText would cut (ellipsis) or squeeze below its minimum scale shows whole in the tooltip
 // (round 165o: translated labels and buttons). Only sets a tooltip the component doesn't have one of its own.
 void tooltipIfCut (juce::Component& c, juce::SettableTooltipClient& tip, const juce::Font& f, const juce::String& text,
@@ -751,8 +764,12 @@ void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
     static std::vector<juce::Component::SafePointer<juce::Component>> menus;
     menus.erase (std::remove_if (menus.begin(), menus.end(), [] (const auto& m) { return m == nullptr || ! m->isVisible(); }), menus.end());
     const auto remember = [&window] { menus.push_back (&window); };
+    const auto finish = [&] { remember(); fadePopupOpen (window); };
     if (! window.isOnDesktop() || menus.empty())
-        return remember();
+    {
+        finish();
+        return;
+    }
 
     // the parent: the latest menu window still open (opening another item's submenu closes the previous one first)
     juce::Component* parent = nullptr;
@@ -761,7 +778,10 @@ void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
                                           && std::abs (m->getDesktopScaleFactor() - window.getDesktopScaleFactor()) < 0.001f)
             parent = m;
     if (parent == nullptr)
-        return remember();
+    {
+        finish();
+        return;
+    }
 
     // the item that opened it: the item under the mouse (a hover), else the one JUCE put the submenu right beside
     // (its right edge = the submenu's left, or the other way round) level with its top or bottom (the keyboard's
@@ -790,7 +810,10 @@ void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
         }
     }
     if (item.isEmpty())
-        return remember();
+    {
+        finish();
+        return;
+    }
 
     // the screen: the display of the ROOT menu, i.e. of the window the menu came from (issue #45, core/MenuPlacement.h)
     juce::Component* root = parent;
@@ -821,7 +844,7 @@ void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
     const auto placed = menuplace::placeSubmenu (box (parentBox), box (item), sub.getWidth(), sub.getHeight(), border, box (area));
     if (placed != box (sub))
         window.setBounds (placed.x, placed.y, placed.w, placed.h);
-    remember();
+    finish();
 }
 
 void LookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)

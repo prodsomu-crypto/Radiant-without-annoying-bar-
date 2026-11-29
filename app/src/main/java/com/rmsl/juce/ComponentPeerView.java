@@ -59,6 +59,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -79,6 +80,7 @@ public final class ComponentPeerView extends ViewGroup
     public ComponentPeerView (Context context, boolean opaque_, long host)
     {
         super (context);
+        touchSlop = Math.max (1, ViewConfiguration.get (context).getScaledTouchSlop());
 
         if (Application.class.isInstance (context))
         {
@@ -179,6 +181,7 @@ public final class ComponentPeerView extends ViewGroup
     }
 
     private final boolean opaque;
+    private final int touchSlop;
     private long host;
     private final Paint paint = new Paint();
 
@@ -194,6 +197,9 @@ public final class ComponentPeerView extends ViewGroup
     private long primaryDownTime = 0;
     private float primaryDownRawX = 0.0f;
     private float primaryDownRawY = 0.0f;
+    private float primaryLastRawX = 0.0f;
+    private float primaryLastRawY = 0.0f;
+    private boolean primaryMovedBeyondTouchSlop = false;
     private float prevMidX = 0.0f;
     private float prevMidY = 0.0f;
     private float prevPinchSpan = 0.0f;
@@ -227,6 +233,29 @@ public final class ComponentPeerView extends ViewGroup
         pinchAxisLocked = 0;
     }
 
+    // A cancelled Android gesture must release JUCE's mouse source without completing a click.
+    // Coordinates just outside this peer make the original component receive an outside mouse-up.
+    private void cancelPrimaryPointer (long time)
+    {
+        if (activePrimaryPointerId == -1)
+            return;
+
+        int[] screenLocation = new int[2];
+        getLocationOnScreen (screenLocation);
+        handleMouseUp (host, activePrimaryPointerId, screenLocation[0] - 1.0f, screenLocation[1] - 1.0f, time);
+        activePrimaryPointerId = -1;
+        primaryMovedBeyondTouchSlop = false;
+    }
+
+    private void resetTouchState()
+    {
+        twoFingerGesture = false;
+        multitouchPassthrough = false;
+        activePrimaryPointerId = -1;
+        primaryMovedBeyondTouchSlop = false;
+        pinchAxisLocked = 0;
+    }
+
     @Override
     public boolean onTouchEvent (MotionEvent event)
     {
@@ -245,31 +274,55 @@ public final class ComponentPeerView extends ViewGroup
                 primaryDownTime = time;
                 primaryDownRawX = pointerRawX (event, 0);
                 primaryDownRawY = pointerRawY (event, 0);
+                primaryLastRawX = primaryDownRawX;
+                primaryLastRawY = primaryDownRawY;
+                primaryMovedBeyondTouchSlop = false;
                 handleMouseDown (host, activePrimaryPointerId, primaryDownRawX, primaryDownRawY, time);
                 return true;
 
             case MotionEvent.ACTION_CANCEL:
+            {
+                int[] screenLocation = new int[2];
+                getLocationOnScreen (screenLocation);
+                float cancelX = screenLocation[0] - 1.0f;
+                float cancelY = screenLocation[1] - 1.0f;
+
                 if (multitouchPassthrough)
                 {
                     for (int i = 0; i < event.getPointerCount(); ++i)
-                        handleMouseUp (host, event.getPointerId (i), pointerRawX (event, i), pointerRawY (event, i), time);
-                    multitouchPassthrough = false;
-                    activePrimaryPointerId = -1;
-                    return true;
+                        handleMouseUp (host, event.getPointerId (i), cancelX, cancelY, time);
                 }
+                else
+                    cancelPrimaryPointer (time);
+
+                resetTouchState();
+                return true;
+            }
+
             case MotionEvent.ACTION_UP:
                 if (multitouchPassthrough)
                 {
-                    handleMouseUp (host, event.getPointerId (0), pointerRawX (event, 0), pointerRawY (event, 0), time);
-                    multitouchPassthrough = false;
-                    activePrimaryPointerId = -1;
+                    if (event.getPointerCount() > 0)
+                        handleMouseUp (host, event.getPointerId (0), pointerRawX (event, 0), pointerRawY (event, 0), time);
+                    resetTouchState();
                     return true;
                 }
                 if (! twoFingerGesture && activePrimaryPointerId != -1)
-                    handleMouseUp (host, event.getPointerId (0), pointerRawX (event, 0), pointerRawY (event, 0), time);
-                twoFingerGesture = false;
-                activePrimaryPointerId = -1;
-                pinchAxisLocked = 0;
+                {
+                    int idx = event.findPointerIndex (activePrimaryPointerId);
+                    float upX = idx >= 0 ? pointerRawX (event, idx) : primaryLastRawX;
+                    float upY = idx >= 0 ? pointerRawY (event, idx) : primaryLastRawY;
+
+                    // Small involuntary finger movement stays a tap on the item originally touched.
+                    if (! primaryMovedBeyondTouchSlop)
+                    {
+                        upX = primaryDownRawX;
+                        upY = primaryDownRawY;
+                    }
+
+                    handleMouseUp (host, activePrimaryPointerId, upX, upY, time);
+                }
+                resetTouchState();
                 return true;
 
             case MotionEvent.ACTION_MOVE:
@@ -317,7 +370,23 @@ public final class ComponentPeerView extends ViewGroup
                 {
                     int idx = event.findPointerIndex (activePrimaryPointerId);
                     if (idx >= 0)
-                        handleMouseDrag (host, activePrimaryPointerId, pointerRawX (event, idx), pointerRawY (event, idx), time);
+                    {
+                        float x = pointerRawX (event, idx);
+                        float y = pointerRawY (event, idx);
+                        primaryLastRawX = x;
+                        primaryLastRawY = y;
+
+                        if (! primaryMovedBeyondTouchSlop)
+                        {
+                            float dx = x - primaryDownRawX;
+                            float dy = y - primaryDownRawY;
+                            if (dx * dx + dy * dy <= (float) touchSlop * (float) touchSlop)
+                                return true;
+                            primaryMovedBeyondTouchSlop = true;
+                        }
+
+                        handleMouseDrag (host, activePrimaryPointerId, x, y, time);
+                    }
                 }
                 return true;
             }
@@ -332,11 +401,14 @@ public final class ComponentPeerView extends ViewGroup
                 }
                 if (! twoFingerGesture)
                 {
-                    int i = (action & MotionEvent.ACTION_POINTER_INDEX_MASK) >> MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+                    int i = event.getActionIndex();
                     int pid = event.getPointerId (i);
-                    handleMouseUp (host, pid, pointerRawX (event, i), pointerRawY (event, i), time);
                     if (pid == activePrimaryPointerId)
+                    {
+                        handleMouseUp (host, pid, pointerRawX (event, i), pointerRawY (event, i), time);
                         activePrimaryPointerId = -1;
+                        primaryMovedBeyondTouchSlop = false;
+                    }
                 }
                 return true;
             }
@@ -359,11 +431,15 @@ public final class ComponentPeerView extends ViewGroup
                             int idx = event.findPointerIndex (activePrimaryPointerId);
                             float curX = idx >= 0 ? pointerRawX (event, idx) : primaryDownRawX;
                             float curY = idx >= 0 ? pointerRawY (event, idx) : primaryDownRawY;
-                            float moved = (float) Math.hypot (curX - primaryDownRawX, curY - primaryDownRawY);
-                            if ((time - primaryDownTime) < 280 && moved < 32.0f)
+                            float dx = curX - primaryDownRawX;
+                            float dy = curY - primaryDownRawY;
+                            boolean wasStillATap = ! primaryMovedBeyondTouchSlop
+                                && dx * dx + dy * dy <= (float) touchSlop * (float) touchSlop;
+                            if ((time - primaryDownTime) < 280 && wasStillATap)
                                 com.radiant.daw.NativeBridge.cancelQuickTouch();
-                            handleMouseUp (host, activePrimaryPointerId, curX, curY, time);
-                            activePrimaryPointerId = -1;
+
+                            // A second finger converts this into a gesture, not a button/menu click.
+                            cancelPrimaryPointer (time);
                         }
                     }
                     resetTwoFingerAnchor (event);
