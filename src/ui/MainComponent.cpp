@@ -660,6 +660,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     fittedChannelCount = (int) engine.getSong().channels.size();
     hintBar.setHint ({ idleHint(), {}, false, false });
     setWantsKeyboardFocus (true);
+    setOpaque (true); // paint() fills the complete main surface; avoid repainting the host behind it
     installDialogTextFocus(); // dialogs open with their text field focused (round 165q)
     setSize (1180, 642);
     startTimerHz (30);
