@@ -27,6 +27,47 @@ std::vector<int> all (const lynx::Pattern& p)
 }
 } // namespace proll168g
 
+TEST (proll168g_note_resize_preserves_pitch_curve_timing)
+{
+    lynx::Note original;
+    original.start = 960;
+    original.length = 100;
+    original.pitchCurve = { { 0.0, 0.0f }, { 0.25, 4.0f }, { 0.75, -2.0f }, { 1.0, 1.0f } };
+
+    // Extending the right edge keeps every existing point at the same tick; the old endpoint holds after it.
+    auto grown = original;
+    lynx::resizeNotePreservingPitchTiming (grown, grown.start, 200);
+    REA167K_REQUIRE (grown.pitchCurve.size() == 4);
+    CHECK (std::abs (grown.pitchCurve[1].frac * grown.length - 25.0) < 1e-9);
+    CHECK (std::abs (grown.pitchCurve[2].frac * grown.length - 75.0) < 1e-9);
+    CHECK (std::abs (grown.pitchCurve[3].frac * grown.length - 100.0) < 1e-9);
+    CHECK (std::abs (lynx::evalPitchCurveCents (grown.pitchCurve, 1.0) - 100.0f) < 1e-5f);
+
+    // Shortening the right edge removes later points and samples the interpolated pitch at the new end.
+    auto shortened = original;
+    lynx::resizeNotePreservingPitchTiming (shortened, shortened.start, 50);
+    REA167K_REQUIRE (shortened.pitchCurve.size() == 3);
+    CHECK (shortened.pitchCurve.back().frac == 1.0);
+    CHECK (std::abs (shortened.pitchCurve.back().semitones - 1.0f) < 1e-5f);
+    CHECK (std::all_of (shortened.pitchCurve.begin(), shortened.pitchCurve.end(),
+                        [] (const lynx::NotePitchPoint& pt) { return pt.frac >= 0.0 && pt.frac <= 1.0; }));
+
+    // Trimming the left edge samples the curve at the new start and keeps the remaining points on their old ticks.
+    auto leftTrimmed = original;
+    lynx::resizeNotePreservingPitchTiming (leftTrimmed, original.start + 25, 75);
+    REA167K_REQUIRE (leftTrimmed.pitchCurve.size() == 3);
+    CHECK (leftTrimmed.pitchCurve.front().frac == 0.0);
+    CHECK (std::abs (leftTrimmed.pitchCurve.front().semitones - 4.0f) < 1e-5f);
+    CHECK (std::abs (leftTrimmed.pitchCurve[1].frac * leftTrimmed.length - 50.0) < 1e-9);
+
+    // Extending the left edge adds time before the curve without moving any pre-existing point in song time.
+    auto leftExtended = original;
+    lynx::resizeNotePreservingPitchTiming (leftExtended, original.start - 25, 125);
+    REA167K_REQUIRE (leftExtended.pitchCurve.size() == 4);
+    CHECK (leftExtended.start + (std::int64_t) std::llround (leftExtended.pitchCurve[1].frac * leftExtended.length)
+           == original.start + 25);
+}
+
 TEST (proll168g_select_random_adds_one_or_half_of_the_channel)
 {
     // FUN_00eb2510: Shift+R adds one not-yet-selected note, Shift+M adds count / 2 of them; the selection grows
