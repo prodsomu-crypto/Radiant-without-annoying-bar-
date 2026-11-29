@@ -6,6 +6,7 @@
 #include "core/TouchGestureState.h"
 #include "engine/AudioEngine.h" 
 #include "ui/MainComponent.h"
+#include "ui/MissingFilesDialog.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/Theme.h"
 #include "ui/ThemeSettings.h"
@@ -229,7 +230,39 @@ Java_com_radiant_daw_NativeBridge_takeAndroidStorageAction(JNIEnv*, jclass)
 {
     if (soundFontPickRequested.exchange (false))
         return 4;
+    if (const auto missingAction = lynx::takeAndroidMissingFilesAction(); missingAction != 0)
+        return missingAction;
     return mainComponent != nullptr ? mainComponent->takeAndroidStorageAction() : 0;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_radiant_daw_NativeBridge_getAndroidMissingFilesTargets(JNIEnv* env, jclass)
+{
+    const auto value = lynx::androidMissingFilesTargetsJson();
+    return env->NewStringUTF (value.c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_radiant_daw_NativeBridge_getAndroidMissingFileTarget(JNIEnv* env, jclass)
+{
+    const auto value = lynx::androidMissingFileTarget();
+    return env->NewStringUTF (value.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_radiant_daw_NativeBridge_deliverAndroidMissingFile(JNIEnv* env, jclass, jstring savedPath, jstring localPath, jstring error)
+{
+    lynx::deliverAndroidMissingFile (stringFromJava (env, savedPath).toStdString(),
+                                     stringFromJava (env, localPath).toStdString(),
+                                     stringFromJava (env, error).toStdString());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_radiant_daw_NativeBridge_finishAndroidMissingFilesSearch(JNIEnv* env, jclass, jint found, jint scanned,
+                                                                   jstring folder, jboolean cancelled, jstring error)
+{
+    lynx::finishAndroidMissingFilesSearch ((int) found, (int) scanned, stringFromJava (env, folder).toStdString(),
+                                            cancelled == JNI_TRUE, stringFromJava (env, error).toStdString());
 }
 
 extern "C" JNIEXPORT void JNICALL
