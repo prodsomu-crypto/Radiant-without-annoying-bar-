@@ -8,6 +8,7 @@
     <application
         android:name=".RadiantApplication"
         android:allowBackup="true"
+        android:hardwareAccelerated="true"
         android:label="Radiant"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

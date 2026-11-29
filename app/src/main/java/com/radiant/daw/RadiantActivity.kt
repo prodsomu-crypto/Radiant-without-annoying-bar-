@@ -747,8 +747,15 @@ private fun RadiantApp() {
             isAppearanceLightNavigationBars = !dark
         }
 
-        BackHandler(enabled = singlePanel && selectedPanel != 0) {
-            selectedPanel = 0
+        BackHandler(enabled = true) {
+            when {
+                projectMenuOpen -> projectMenuOpen = false
+                themeMenuOpen -> themeMenuOpen = false
+                else -> {
+                    NativeBridge.handleAndroidBackButton()
+                    selectedPanel = NativeBridge.getSelectedPanel()
+                }
+            }
         }
 
         Scaffold(

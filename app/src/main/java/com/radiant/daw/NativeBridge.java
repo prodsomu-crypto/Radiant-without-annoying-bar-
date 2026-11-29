@@ -15,6 +15,7 @@ public final class NativeBridge {
     public static native void endAndroidSession();
     public static native boolean isAndroidSessionActive();
     public static native void setEditorMode(boolean compact, int selectedPanel);
+    public static native boolean handleAndroidBackButton();
     public static native void setEditorPalette(int primary, int secondary, int tertiary,
                                                int background, int surface, int surfaceVariant, int onSurface);
     public static native boolean isEditorAttached();

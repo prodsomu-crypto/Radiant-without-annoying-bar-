@@ -246,7 +246,9 @@ private:
     juce::ScrollBar hBar { false }, vBar { true }; // hBar is hidden: the overview strip scrolls sideways
     OverviewBar overview;
     void paintOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
-    std::size_t overviewSignature = 0; // the notes drawn in the overview (repaints it when they change)
+    std::size_t overviewSignature = 0; // content hash, recomputed only when the song publishes
+    std::uint64_t overviewPublishCount = 0;
+    int overviewPattern = -1, overviewChannel = -1;
     ToolStrip tools { false };
     int titleInsetLeft = 0, titleInsetRight = 0; // the window's title and buttons share the toolbar row
     ChannelBox channelBox;

@@ -113,6 +113,12 @@ Java_com_radiant_daw_NativeBridge_setEditorMode(JNIEnv*, jclass, jboolean compac
         mainComponent->setAndroidPanel (selectedPanel);
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_radiant_daw_NativeBridge_handleAndroidBackButton(JNIEnv*, jclass)
+{
+    return mainComponent != nullptr && mainComponent->handleAndroidBackButton() ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_radiant_daw_NativeBridge_setEditorPalette(JNIEnv*, jclass, jint primary, jint secondary, jint tertiary,
                                                     jint background, jint surface, jint surfaceVariant, jint onSurface)

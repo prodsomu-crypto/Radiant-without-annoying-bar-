@@ -815,13 +815,21 @@ void PianoRollComponent::paint (juce::Graphics& g)
 
     // the overview follows the notes (edits, undo, another channel or pattern) and the view
     {
-        auto signature = (std::size_t) song.currentPattern * 1000003u + (std::size_t) channel * 7919u + pattern.notes.size();
-        for (const auto& n : pattern.notes)
-            signature = signature * 31u + (std::size_t) (n.start * 131 + n.length * 7 + n.key + n.channel * 257 + (n.muted ? 1 : 0));
-        if (signature != overviewSignature)
+        const auto publishCount = engine.getPublishCount();
+        if (publishCount != overviewPublishCount || song.currentPattern != overviewPattern || channel != overviewChannel)
         {
-            overviewSignature = signature;
-            overview.repaint();
+            overviewPublishCount = publishCount;
+            overviewPattern = song.currentPattern;
+            overviewChannel = channel;
+
+            auto signature = (std::size_t) song.currentPattern * 1000003u + (std::size_t) channel * 7919u + pattern.notes.size();
+            for (const auto& n : pattern.notes)
+                signature = signature * 31u + (std::size_t) (n.start * 131 + n.length * 7 + n.key + n.channel * 257 + (n.muted ? 1 : 0));
+            if (signature != overviewSignature)
+            {
+                overviewSignature = signature;
+                overview.repaint();
+            }
         }
         overview.setRange ((double) viewLengthTicks(), scrollTicks, grid.getWidth() / pixelsPerTick);
     }

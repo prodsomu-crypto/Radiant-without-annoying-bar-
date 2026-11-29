@@ -97,6 +97,8 @@ public:
     // Android's compact shell selects one full-screen editor. Leaving compact mode restores the exact prior layout.
     void setAndroidCompactMode (bool compact);
     void setAndroidPanel (int panel);
+    // Android Back closes the topmost transient window first, then returns to Playlist. It never quits the host Activity.
+    bool handleAndroidBackButton();
     int getAndroidPanel() const noexcept { return androidPanel; }
     bool isAndroidCompactMode() const noexcept { return androidCompact; }
     int getAndroidVisiblePanelCount() const
@@ -597,6 +599,9 @@ private:
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String projectName; // suggested name for export (also from an imported .flp)
+    juce::File cachedRecordingTargetFolder;
+    juce::String cachedRecordingTargetStem;
+    bool recordingTargetCached = false;
     std::atomic<int> androidStorageAction { 0 }; // 1 open document, 2 save-as document, 3 sync the staged project to SAF
     bool androidDocumentBacked = false;
     juce::String androidDisplayName;

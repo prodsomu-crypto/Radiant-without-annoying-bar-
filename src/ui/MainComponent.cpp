@@ -1320,6 +1320,56 @@ void MainComponent::setAndroidPanel (int panel)
         workspace.show ((Panel) androidPanel);
 }
 
+bool MainComponent::handleAndroidBackButton()
+{
+    // Back unwinds one UI layer at a time. Do not let Android finish the Activity:
+    // Home remains the normal way to leave Radiant running in the background.
+    if (juce::PopupMenu::dismissAllActiveMenus())
+        return true;
+
+    if (auto* modal = juce::Component::getCurrentlyModalComponent(); modal != nullptr && modal != this)
+    {
+        modal->exitModalState (0);
+        return true;
+    }
+
+    const auto closeWindow = [] (juce::TopLevelWindow& window)
+    {
+        if (auto* document = dynamic_cast<juce::DocumentWindow*> (&window))
+            document->closeButtonPressed();
+        else
+            window.setVisible (false);
+    };
+
+    // Close the focused plugin/tool/dialog window first, without touching the embedded main view.
+    if (auto* active = juce::TopLevelWindow::getActiveTopLevelWindow(); active != nullptr
+        && active != getTopLevelComponent() && active->isShowing())
+    {
+        closeWindow (*active);
+        return true;
+    }
+
+    // Some embedded peers do not report an active top-level window. In that case close the
+    // topmost visible JUCE window, one per Back press.
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = desktop.getNumComponents(); --i >= 0;)
+        if (auto* window = dynamic_cast<juce::TopLevelWindow*> (desktop.getComponent (i));
+            window != nullptr && window != getTopLevelComponent() && window->isShowing())
+        {
+            closeWindow (*window);
+            return true;
+        }
+
+    // With no transient window open, Back from another compact editor returns to Playlist.
+    if (androidCompact && androidPanel != (int) workspace::Panel::playlist)
+    {
+        setAndroidPanel ((int) workspace::Panel::playlist);
+        return true;
+    }
+
+    return false;
+}
+
 // --- toolbar layout ------------------------------------------------------------------------------
 
 // The toolbar's rows and icons, and the editors' tool strips, for one icon size (round 170e3: the size in effect can be
@@ -4246,8 +4296,16 @@ void MainComponent::timerCallback()
     const uitrace::Scope partFolders ("timer: project folder / recording target", false);
     browser.setProjectFile (currentFile != juce::File() ? currentFile : importedFlpFile);
     // and so does where audio is recorded ("<project folder>/Audio/Recorded", FL-like take names)
-    engine.setRecordingTarget (recordingFolderFor (currentFile != juce::File() ? currentFile : importedFlpFile),
-                               projectName.isNotEmpty() ? juce::File::createLegalFileName (projectName) : juce::String());
+    const auto recordingProject = currentFile != juce::File() ? currentFile : importedFlpFile;
+    const auto recordingFolder = recordingFolderFor (recordingProject);
+    const auto recordingStem = projectName.isNotEmpty() ? juce::File::createLegalFileName (projectName) : juce::String();
+    if (! recordingTargetCached || recordingFolder != cachedRecordingTargetFolder || recordingStem != cachedRecordingTargetStem)
+    {
+        cachedRecordingTargetFolder = recordingFolder;
+        cachedRecordingTargetStem = recordingStem;
+        recordingTargetCached = true;
+        engine.setRecordingTarget (cachedRecordingTargetFolder, cachedRecordingTargetStem);
+    }
 
     // a backup copy every few minutes (Settings › General) when there are changes
     // (not in the middle of a recording: FL also postpones the timed backup until the transport is free)
