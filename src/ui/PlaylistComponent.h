@@ -184,8 +184,9 @@ private:
     bool showClipProgress = true, showTrackProgress = true; // FL's View › Performance clip / track progress
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
-#if JUCE_ANDROID
+    // JUCE Timer is a base on every platform; desktop has no Playlist hold timer, so its callback is a no-op.
     void timerCallback() override;
+#if JUCE_ANDROID
     void cancelTouchHold();
 #endif
     // the playhead and Performance mode's live clips, at the display's refresh (round 174e; was a 30 Hz timer)

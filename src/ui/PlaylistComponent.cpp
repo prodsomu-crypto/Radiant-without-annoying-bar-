@@ -3606,6 +3606,8 @@ void PlaylistComponent::timerCallback()
     touchHoldTriggered = true;
     stopTimer();
 }
+#else
+void PlaylistComponent::timerCallback() {}
 #endif
 
 void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
