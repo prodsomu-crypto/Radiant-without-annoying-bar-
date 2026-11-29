@@ -542,7 +542,8 @@ private:
     // round 170e, Busy Works review #5)
     IconButton snapToggleButton { "snapToggle", Icon::magnet };
     std::vector<int> dividers; // x positions of the toolbar panel separators
-    juce::Rectangle<int> snapLabelArea, patternLabelArea, titleArea, transportArea;
+    juce::Rectangle<int> snapLabelArea, patternLabelArea, titleArea, transportArea, scopeArea;
+    std::array<float, 256> scopeDisplaySamples {}; // last master-output samples shown in the toolbar scope
     std::unique_ptr<ui::QuickTipWindow> quickTips; // the tool names under the mouse (ui/HintBar.h)
     void setQuickTips();
     void showLanguageChoice (const juce::String& id);
