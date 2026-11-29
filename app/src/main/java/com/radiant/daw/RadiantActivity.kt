@@ -199,6 +199,7 @@ private data class MissingSampleSearchResult(
 private data class MissingSampleCandidate(
     val document: DocumentFile,
     val score: Int,
+    val ambiguous: Boolean = false,
 )
 
 private fun parseMissingSampleTargets(json: String): List<MissingSampleTarget> {
@@ -324,8 +325,13 @@ private suspend fun searchSafTreeForMissingSamples(
             for (target in matches) {
                 val score = sampleRelocationScore(target.path, relativePath)
                 val previous = best[target.path]
-                if (score > 0 && (previous == null || score > previous.score)) {
-                    best[target.path] = MissingSampleCandidate(child, score)
+                if (score > 0) {
+                    when {
+                        previous == null || score > previous.score ->
+                            best[target.path] = MissingSampleCandidate(child, score)
+                        score == previous.score && previous.document.uri != child.uri ->
+                            best[target.path] = previous.copy(ambiguous = true)
+                    }
                 }
             }
         }
@@ -334,6 +340,8 @@ private suspend fun searchSafTreeForMissingSamples(
     val relocated = mutableListOf<MissingSampleMatch>()
     for (target in targets) {
         val candidate = best[target.path] ?: continue
+        // Never guess when two different files have the same best path match. Leave it for manual Locate.
+        if (candidate.ambiguous) continue
         try {
             val source = candidate.document
             val name = source.name ?: target.fileName
