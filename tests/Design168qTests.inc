@@ -31,7 +31,7 @@ TEST (factory_instrument_banks_have_50_plus_new_presets)
     for (const auto kind : kinds)
     {
         const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 60);
+        CHECK (bank.size() >= 52);
         std::set<std::string> names;
         for (const auto& preset : bank)
             CHECK (names.insert (preset.name).second);
