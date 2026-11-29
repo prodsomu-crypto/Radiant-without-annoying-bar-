@@ -40,4 +40,12 @@ std::unique_ptr<juce::Component> makeMissingFilesPanel (MissingFilesInfo info, i
 
 // Sample content for the snapshots: a project with missing, located, skipped and relocated files and missing plugins.
 MissingFilesInfo missingFilesSnapshotInfo();
+
+// Android SAF bridge for the Missing files panel. Actions: 5 = choose/search a folder,
+// 6 = locate the selected file, 8 = search the last granted folder tree.
+int takeAndroidMissingFilesAction() noexcept;
+std::string androidMissingFilesTargetsJson();
+std::string androidMissingFileTarget();
+void deliverAndroidMissingFile (const std::string& savedPath, const std::string& localPath, const std::string& error);
+void finishAndroidMissingFilesSearch (int found, int scanned, const std::string& folder, bool cancelled, const std::string& error = {});
 } // namespace lynx
