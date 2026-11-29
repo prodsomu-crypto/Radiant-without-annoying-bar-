@@ -85,6 +85,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -428,6 +429,9 @@ private fun RadiantApp() {
         mutableStateOf(preferences.getBoolean("dynamic", false))
     }
     var selectedPanel by rememberSaveable { mutableIntStateOf(0) }
+    // AndroidView.update runs on every Compose recomposition. Keep the last native mode outside
+    // Compose state so unchanged recompositions do not cross JNI or relayout the JUCE workspace.
+    val lastAppliedEditorMode = remember { AtomicReference<Pair<Boolean, Int>?>(null) }
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var projectMenuOpen by rememberSaveable { mutableStateOf(false) }
     val projectPreferences = remember(context) {
@@ -891,9 +895,16 @@ private fun RadiantApp() {
                     }
                 },
                 update = {
-                    NativeBridge.setEditorMode(!expanded, selectedPanel)
+                    val mode = !expanded to selectedPanel
+                    if (lastAppliedEditorMode.get() != mode) {
+                        NativeBridge.setEditorMode(mode.first, mode.second)
+                        lastAppliedEditorMode.set(mode)
+                    }
                 },
-                onRelease = { NativeBridge.detachEditor() },
+                onRelease = {
+                    lastAppliedEditorMode.set(null)
+                    NativeBridge.detachEditor()
+                },
             )
         }
     }
