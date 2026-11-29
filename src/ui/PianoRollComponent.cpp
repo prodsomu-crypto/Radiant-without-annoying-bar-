@@ -4680,37 +4680,64 @@ void PianoRollComponent::drawEvents (int fromX, int toX, int y, bool erase)
     repaint (velocityArea());
 }
 
-NoteMask PianoRollComponent::soundingNow() const
+void PianoRollComponent::updateSoundingChannelCache() const
 {
-    if (! allChannels)
-        return engine.soundingKeys (engine.getSelectedChannel());
-    // "All": every channel with notes in this pattern
-    NoteMask all {};
     const auto& song = engine.getSong();
+    const auto publish = engine.getPublishCount();
+    const auto patternIndex = song.currentPattern;
+    const auto selected = engine.getSelectedChannel();
+    if (soundingChannelCacheValid && soundingChannelPublish == publish && soundingChannelPattern == patternIndex
+        && soundingChannelSelected == selected && soundingChannelCount == song.channels.size())
+        return;
+
     std::vector<char> seen (song.channels.size(), 0);
+    std::vector<int> channels;
     for (const auto& n : currentPattern (song).notes)
         if (n.channel >= 0 && n.channel < (int) seen.size() && ! seen[(std::size_t) n.channel])
         {
             seen[(std::size_t) n.channel] = 1;
-            const auto k = engine.soundingKeys (n.channel);
-            all[0] |= k[0], all[1] |= k[1];
+            channels.push_back (n.channel);
         }
-    if (const auto selected = engine.getSelectedChannel(); selected >= 0 && selected < (int) seen.size() && ! seen[(std::size_t) selected])
+
+    // The selected channel is included for live keyboard/MIDI input even when it has no notes in this pattern.
+    if (selected >= 0 && selected < (int) seen.size() && ! seen[(std::size_t) selected])
+        channels.push_back (selected);
+
+    soundingChannels.swap (channels);
+    soundingChannelPublish = publish;
+    soundingChannelPattern = patternIndex;
+    soundingChannelSelected = selected;
+    soundingChannelCount = song.channels.size();
+    soundingChannelCacheValid = true;
+}
+
+NoteMask PianoRollComponent::soundingNow() const
+{
+    if (! allChannels)
+        return engine.soundingKeys (engine.getSelectedChannel());
+
+    updateSoundingChannelCache();
+    NoteMask all {};
+    for (const auto channel : soundingChannels)
     {
-        const auto k = engine.soundingKeys (selected);
-        all[0] |= k[0], all[1] |= k[1];
+        const auto keys = engine.soundingKeys (channel);
+        all[0] |= keys[0];
+        all[1] |= keys[1];
     }
     return all;
 }
 
 void PianoRollComponent::timerCallback()
 {
+    if (! isShowing())
+        return; // hidden editors keep no 30 Hz polling loop active
+
     if (channelBox.getSelectedId() != (allChannels ? allChannelsId : engine.getSelectedChannel() + 1))
         refreshChannelBox();
     updateChordReadout();
 
     // the keys the channel plays light up on the keyboard (song, pattern, typing keyboard, MIDI)
-    if (const auto lit = isShowing() ? soundingNow() : NoteMask {}; lit != litKeys)
+    if (const auto lit = soundingNow(); lit != litKeys)
     {
         litKeys = lit;
         repaint (0, headerHeight, keyboardWidth, getHeight() - headerHeight);

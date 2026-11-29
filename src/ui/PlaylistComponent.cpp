@@ -980,6 +980,22 @@ void PlaylistComponent::paint (juce::Graphics& g)
         refreshTrackLayout();
 
     const auto& song = engine.getSong();
+    const auto publish = engine.getPublishCount();
+    if (! pitchRangesValid || pitchRangePublishCount != publish || patternPitchRanges.size() != song.patterns.size())
+    {
+        patternPitchRanges.assign (song.patterns.size(), {});
+        for (std::size_t p = 0; p < song.patterns.size(); ++p)
+            for (const auto& n : song.patterns[p].notes)
+            {
+                auto& range = patternPitchRanges[p];
+                range.low = juce::jmin (range.low, n.key);
+                range.high = juce::jmax (range.high, n.key);
+            }
+
+        pitchRangePublishCount = publish;
+        pitchRangesValid = true;
+    }
+
     const auto grid = gridArea();
     const auto bar = (std::int64_t) ppq * song.beatsPerBar;
     const auto tracks = numTracks();
@@ -1178,12 +1194,8 @@ void PlaylistComponent::paint (juce::Graphics& g)
             if (! notes.empty() && r.getWidth() > 6 && clipBody.getHeight() >= 4.0f)
             {
                 const uitrace::Part tally (uitrace::part::notes);
-                int low = 127, high = 0;
-                for (const auto& n : notes)
-                {
-                    low = juce::jmin (low, n.key);
-                    high = juce::jmax (high, n.key);
-                }
+                const auto& pitchRange = patternPitchRanges[(std::size_t) c.pattern];
+                const auto low = pitchRange.low, high = pitchRange.high;
 
                 const auto body = clipBody.reduced (1.0f, clipBody.getHeight() >= 12.0f ? 3.0f : 1.0f);
                 const auto span = juce::jmax (6, high - low + 2); // a small pitch range stays centred

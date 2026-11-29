@@ -368,7 +368,13 @@ private:
     int previewKey = -1;
     int lastScaleDragKeys = 0; // (a snap-to-scale group drag: the mouse's semitones last applied)
     NoteMask litKeys {}; // keys sounding on the channel(s) shown: lit on the keyboard (issue #14, FL)
+    void updateSoundingChannelCache() const;
     NoteMask soundingNow() const;
+    mutable std::vector<int> soundingChannels;
+    mutable std::uint64_t soundingChannelPublish = 0;
+    mutable int soundingChannelPattern = -1, soundingChannelSelected = -1;
+    mutable std::size_t soundingChannelCount = 0;
+    mutable bool soundingChannelCacheValid = false;
     bool isLit (int key) const noexcept { return key >= 0 && key < 128 && ((litKeys[(std::size_t) (key >> 6)] >> (key & 63)) & 1u) != 0; }
     double playheadTick = -1.0;
 

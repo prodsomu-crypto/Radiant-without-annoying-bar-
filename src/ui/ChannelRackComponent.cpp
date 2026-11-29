@@ -683,18 +683,56 @@ ChannelRackComponent::Area ChannelRackComponent::areaAt (int x, int y, int& row)
     return Area::grid;
 }
 
-bool ChannelRackComponent::cellHasNote (int channel, int step) const
+void ChannelRackComponent::updateStepNoteCache() const
 {
     const auto& song = engine.getSong();
-    const auto& p = song.patterns[(std::size_t) song.currentPattern];
-    const auto from = (std::int64_t) step * ticksPerStep;
-    const auto to = from + ticksPerStep;
+    const auto publish = engine.getPublishCount();
+    const auto patternIndex = song.currentPattern;
+    const auto channelCount = (int) song.channels.size();
+    const auto stepCount = juce::jmax (0, juce::jmax (numSteps(), shownSteps()));
 
-    for (const auto& n : p.notes) // (a muted note leaves its step looking off, as in FL: round 169f, FL session)
-        if (n.channel == channel && n.start >= from && n.start < to && ! n.muted)
-            return true;
+    if (stepNoteCacheValid && publish == stepNoteCachePublish && patternIndex == stepNoteCachePattern
+        && channelCount == stepNoteCacheChannels && stepCount == stepNoteCacheSteps)
+        return;
 
-    return false;
+    std::vector<std::uint8_t> next ((std::size_t) channelCount * (std::size_t) stepCount, 0);
+    if (patternIndex >= 0 && patternIndex < (int) song.patterns.size() && stepCount > 0)
+        for (const auto& n : song.patterns[(std::size_t) patternIndex].notes)
+        {
+            // Muted notes deliberately leave the step looking off, matching FL's Channel Rack.
+            if (n.muted || n.channel < 0 || n.channel >= channelCount || n.start < 0)
+                continue;
+
+            const auto step = n.start / ticksPerStep;
+            if (step < stepCount)
+                next[(std::size_t) n.channel * (std::size_t) stepCount + (std::size_t) step] = 1;
+        }
+
+    stepNotePresence.swap (next);
+    stepNoteCachePublish = publish;
+    stepNoteCachePattern = patternIndex;
+    stepNoteCacheChannels = channelCount;
+    stepNoteCacheSteps = stepCount;
+    stepNoteCacheValid = true;
+}
+
+bool ChannelRackComponent::cellHasNote (int channel, int step) const
+{
+    if (channel < 0 || step < 0)
+        return false;
+
+    const auto& song = engine.getSong();
+    if (song.patterns.empty() || channel >= (int) song.channels.size())
+        return false;
+
+    if (! stepNoteCacheValid || stepNoteCachePublish != engine.getPublishCount()
+        || stepNoteCachePattern != song.currentPattern || stepNoteCacheChannels != (int) song.channels.size())
+        updateStepNoteCache();
+
+    if (channel >= stepNoteCacheChannels || step >= stepNoteCacheSteps)
+        return false;
+
+    return stepNotePresence[(std::size_t) channel * (std::size_t) stepNoteCacheSteps + (std::size_t) step] != 0;
 }
 
 bool ChannelRackComponent::channelHitsNow (int row) const
@@ -727,6 +765,8 @@ void ChannelRackComponent::paint (juce::Graphics& g)
         return;
 
     const auto& pattern = song.patterns[(std::size_t) song.currentPattern];
+    updateStepNoteCache();
+    const auto& automated = engine.getAutomationDisplay();
     const auto steps = shownSteps(), realSteps = numSteps();
     const auto clip = g.getClipBounds();
     const auto primary = engine.getSelectedChannel();
@@ -909,7 +949,6 @@ void ChannelRackComponent::paint (juce::Graphics& g)
 
             const auto touched = knobDrag != Area::none && knobRow == row;
             // (while the song plays an automated knob shows its automation's value, issue #12)
-            const auto& automated = engine.getAutomationDisplay();
             theme::drawKnob (g, controlBounds (Area::pan, row).toFloat().reduced (1.0f, 2.0f),
                              automated.shown ({ AutomationTargetKind::channelPan, row }, (channel.pan + 1.0f) / 2.0f), true,
                              touched && knobDrag == Area::pan ? accent : info, hovered (Area::pan) || (touched && knobDrag == Area::pan));
@@ -2910,6 +2949,9 @@ void ChannelRackComponent::changeListenerCallback (juce::ChangeBroadcaster* sour
 
 void ChannelRackComponent::timerCallback()
 {
+    if (! isShowing())
+        return; // hidden panels do not poll automation or schedule UI work
+
     // the channels' volume / pan knobs follow their automation (issue #12): only the automated knobs repaint
     if (const auto& shown = engine.getAutomationDisplay(); shown.getGeneration() != shownAutomation)
     {

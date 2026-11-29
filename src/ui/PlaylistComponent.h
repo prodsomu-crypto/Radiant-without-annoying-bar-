@@ -333,6 +333,10 @@ private:
     std::size_t overviewSignature = 0; // the clips drawn in the overview (checked only after a song publish)
     std::uint64_t overviewPublishCount = 0;
     int overviewArrangement = -1;
+    struct PatternPitchRange { int low = 127, high = 0; };
+    std::vector<PatternPitchRange> patternPitchRanges;
+    std::uint64_t pitchRangePublishCount = 0;
+    bool pitchRangesValid = false;
 
     // Clip-derived values are stable between song publishes. Reuse them across ordinary repaints, mouse moves,
     // and display frames instead of rescanning the whole Playlist for each paint.

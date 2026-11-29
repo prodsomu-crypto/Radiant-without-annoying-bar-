@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 
 #include <functional>
 
@@ -212,6 +213,7 @@ private:
     float laneDownValue = 0.0f;
     static constexpr int laneHeight = 72;
     juce::Rectangle<int> stepBounds (int row, int step) const;
+    void updateStepNoteCache() const;
     bool cellHasNote (int channel, int step) const;
     void applyPaint (const juce::MouseEvent& e);
     juce::PopupMenu buildChannelMenu (int channel);
@@ -248,6 +250,10 @@ private:
     void setHover (Area area, int row, int step);
     juce::Rectangle<int> controlBounds (Area area, int row) const; // knob / route box under the mouse (value tip)
     std::uint32_t shownAutomation = 0; // AutomationDisplay generation last drawn (issue #12)
+    mutable std::vector<std::uint8_t> stepNotePresence;
+    mutable std::uint64_t stepNoteCachePublish = 0;
+    mutable int stepNoteCachePattern = -1, stepNoteCacheChannels = -1, stepNoteCacheSteps = -1;
+    mutable bool stepNoteCacheValid = false;
     std::vector<int> automatedRows;
     std::vector<std::array<float, 2>> shownLevels; // volume, pan per channel at the last full refresh (round 173f)
     void showTip (Area area, int row, bool transient);
