@@ -4280,7 +4280,9 @@ void MainComponent::timerCallback()
         masterVolume.update();
         masterPitch.update();
         updateRecordQuantise();
-        snapToggleButton.setToggleState (EditorGlobals::get().getGridOption() != grid::noneOption, juce::dontSendNotification);
+        const auto snapEnabled = EditorGlobals::get().getGridOption() != grid::noneOption;
+        if (snapToggleButton.getToggleState() != snapEnabled)
+            snapToggleButton.setToggleState (snapEnabled, juce::dontSendNotification);
     }
     if (engine.isStepEdit())
         applyStepEdit();
@@ -4425,7 +4427,8 @@ void MainComponent::timerCallback()
     }
 
     const auto playing = transport.playing.load();
-    playButton.setToggleState (playing, juce::dontSendNotification);
+    if (playButton.getToggleState() != playing)
+        playButton.setToggleState (playing, juce::dontSendNotification);
 
     // CPU / memory / polyphony, a few times a second
     if (++meterTicks >= 8 && perfMeter.isVisible() && ! hintsFrozen)
