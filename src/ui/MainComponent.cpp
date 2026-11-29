@@ -1300,6 +1300,7 @@ void MainComponent::setAndroidCompactMode (bool compact)
         androidCompact = true;
         workspace.setMobileMode (true);
         workspace.showOnlyPanel ((Panel) androidPanel);
+        androidPanelApplied = true;
         return;
     }
 
@@ -1308,12 +1309,18 @@ void MainComponent::setAndroidCompactMode (bool compact)
     if (androidWideLayout.isNotEmpty())
         workspace.applyLayoutText (androidWideLayout);
     androidWideLayout.clear();
+    androidPanelApplied = false;
     resized();
 }
 
 void MainComponent::setAndroidPanel (int panel)
 {
-    androidPanel = juce::jlimit (0, (int) Panel::browser, panel);
+    const auto nextPanel = juce::jlimit (0, (int) Panel::browser, panel);
+    if (androidPanelApplied && androidPanel == nextPanel)
+        return;
+
+    androidPanel = nextPanel;
+    androidPanelApplied = true;
     if (androidCompact)
         workspace.showOnlyPanel ((Panel) androidPanel);
     else
