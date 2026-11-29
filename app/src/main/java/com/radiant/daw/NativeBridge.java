@@ -35,6 +35,10 @@ public final class NativeBridge {
     public static native void saveCurrentProject();
     public static native void saveCurrentProjectAs();
     public static native int takeAndroidStorageAction();
+    public static native String getAndroidMissingFilesTargets();
+    public static native String getAndroidMissingFileTarget();
+    public static native void deliverAndroidMissingFile(String savedPath, String localPath, String error);
+    public static native void finishAndroidMissingFilesSearch(int found, int scanned, String folder, boolean cancelled, String error);
     public static native boolean openAndroidProject(String path, String displayName);
     public static native boolean saveAndroidProject(String path, String displayName);
     public static native String getAndroidProjectPath();
