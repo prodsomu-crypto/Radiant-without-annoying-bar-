@@ -948,7 +948,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
     std::string sampleUser;
     auto locateSample = [&] (const std::string& flPath, bool record = true) {
         auto found = locateFlSample (flPath, options.roots, options.projectFolder, options.fileExists);
-        const auto saved = resolveFlPath (flPath, options.roots);
+        // Without a local FL installation, %FLStudio...% cannot be expanded. Preserve the saved
+        // path as the missing-file key so a user-picked replacement can be applied on re-import.
+        auto saved = resolveFlPath (flPath, options.roots);
+        if (saved.empty())
+            saved = flPath;
         if (found.empty())
         {
             if (const auto chosen = relocatedPath (options.relocations, saved); ! chosen.empty() && options.fileExists && options.fileExists (chosen))
