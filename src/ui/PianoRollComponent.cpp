@@ -2157,7 +2157,13 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
         editNotes ([&] (Pattern& p) {
             for (std::size_t k = 0; k < dragIndices.size(); ++k)
                 if (dragIndices[k] >= 0 && dragIndices[k] < (int) p.notes.size())
-                    p.notes[(std::size_t) dragIndices[k]].length = newLen;
+                {
+                    auto resized = dragOriginals[k];
+                    resizeNotePreservingPitchTiming (resized, resized.start, newLen);
+                    auto& target = p.notes[(std::size_t) dragIndices[k]];
+                    target.length = resized.length;
+                    target.pitchCurve = std::move (resized.pitchCurve);
+                }
         }, false);
         return;
     }
@@ -2544,7 +2550,13 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             lastLength = grabbed.length + delta;
             editNotes ([this, delta, minimum] (Pattern& p) {
                 for (std::size_t j = 0; j < dragIndices.size(); ++j)
-                    p.notes[(std::size_t) dragIndices[j]].length = juce::jmax (minimum, dragOriginals[j].length + delta);
+                {
+                    auto resized = dragOriginals[j];
+                    resizeNotePreservingPitchTiming (resized, resized.start, juce::jmax (minimum, resized.length + delta));
+                    auto& target = p.notes[(std::size_t) dragIndices[j]];
+                    target.length = resized.length;
+                    target.pitchCurve = std::move (resized.pitchCurve);
+                }
             });
             return;
         }
@@ -2565,9 +2577,12 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             editNotes ([this, delta] (Pattern& p) {
                 for (std::size_t j = 0; j < dragIndices.size(); ++j)
                 {
-                    auto& n = p.notes[(std::size_t) dragIndices[j]];
-                    n.start = dragOriginals[j].start + delta;
-                    n.length = dragOriginals[j].length - delta;
+                    auto resized = dragOriginals[j];
+                    resizeNotePreservingPitchTiming (resized, resized.start + delta, resized.length - delta);
+                    auto& target = p.notes[(std::size_t) dragIndices[j]];
+                    target.start = resized.start;
+                    target.length = resized.length;
+                    target.pitchCurve = std::move (resized.pitchCurve);
                 }
             });
             lastLength = grabbed.length - delta;
