@@ -212,6 +212,7 @@ MixerStrips::MixerStrips (AudioEngine& e)
     }
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
+    setOpaque (true); // paint() covers the full strip surface; its cached image stays the backing picture
     engine.addChangeListener (this);
     engine.getLevelsBroadcaster().addChangeListener (this);
     updateSize();
