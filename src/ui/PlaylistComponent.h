@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -328,7 +329,20 @@ private:
     juce::ScrollBar hBar { false }, vBar { true }; // hBar is hidden: the overview strip scrolls sideways
     OverviewBar overview;
     void paintOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
-    std::size_t overviewSignature = 0; // the clips drawn in the overview (repaints it when they change)
+    std::size_t overviewSignature = 0; // the clips drawn in the overview (checked only after a song publish)
+    std::uint64_t overviewPublishCount = 0;
+    int overviewArrangement = -1;
+
+    // Clip-derived values are stable between song publishes. Reuse them across ordinary repaints, mouse moves,
+    // and display frames instead of rescanning the whole Playlist for each paint.
+    mutable bool trackCountCacheValid = false;
+    mutable std::uint64_t trackCountCachePublish = 0;
+    mutable int trackCountCacheFloor = -1, cachedTrackCount = 1;
+    mutable bool songLengthCacheValid = false;
+    mutable std::uint64_t songLengthCachePublish = 0;
+    mutable int songLengthCachePattern = -1, songLengthCacheArrangement = -1, songLengthCacheBeatsPerBar = 0;
+    mutable bool songLengthCacheBlocksOn = false;
+    mutable std::int64_t cachedSongLength = 0;
     IconComboBox arrangementBox { Icon::song }; // round 170e2: the arrangement icon names the box
     SnapBox snapBox { true }; // "Main" (the toolbar snap) or this editor's own grid
     ToolStrip tools { true };

@@ -810,15 +810,23 @@ void PlaylistComponent::setTrackHeights (std::vector<int> tracks, int height)
 
 int PlaylistComponent::numTracks() const
 {
-    int highest = 0;
+    const auto publish = engine.getPublishCount();
 
+    // Options › Mixer › "Playlist tracks shown" (round 163; 16 by default): at least that many, and always a few free
+    // tracks under the last clip. The setting can change without publishing a Song, so it is part of the cache key.
+    const auto least = juce::jlimit (1, 500, newProjectDefaults().playlistTracks);
+    if (trackCountCacheValid && publish == trackCountCachePublish && least == trackCountCacheFloor)
+        return cachedTrackCount;
+
+    int highest = 0;
     for (const auto& c : engine.getSong().playlist)
         highest = juce::jmax (highest, c.track);
 
-    // Options › Mixer › "Playlist tracks shown" (round 163; 16 by default): at least that many, and always a few free
-    // tracks under the last clip
-    const auto least = juce::jlimit (1, 500, newProjectDefaults().playlistTracks);
-    return juce::jlimit (least, 500, highest + 1 + juce::jlimit (1, 7, least / 2));
+    cachedTrackCount = juce::jlimit (least, 500, highest + 1 + juce::jlimit (1, 7, least / 2));
+    trackCountCachePublish = publish;
+    trackCountCacheFloor = least;
+    trackCountCacheValid = true;
+    return cachedTrackCount;
 }
 
 std::int64_t PlaylistComponent::gridTicks() const
@@ -877,7 +885,24 @@ void PlaylistComponent::updateScrollBars()
     const auto& song = engine.getSong();
     const auto grid = gridArea();
     const auto bar = (double) ppq * song.beatsPerBar;
-    const auto total = juce::jmax ((double) song.songLength() + 16 * bar, grid.getWidth() / pixelsPerTick);
+    const auto publish = engine.getPublishCount();
+
+    if (! songLengthCacheValid || publish != songLengthCachePublish
+        || song.currentPattern != songLengthCachePattern
+        || song.currentArrangement != songLengthCacheArrangement
+        || song.beatsPerBar != songLengthCacheBeatsPerBar
+        || song.patternBlocksOn != songLengthCacheBlocksOn)
+    {
+        cachedSongLength = song.songLength();
+        songLengthCachePublish = publish;
+        songLengthCachePattern = song.currentPattern;
+        songLengthCacheArrangement = song.currentArrangement;
+        songLengthCacheBeatsPerBar = song.beatsPerBar;
+        songLengthCacheBlocksOn = song.patternBlocksOn;
+        songLengthCacheValid = true;
+    }
+
+    const auto total = juce::jmax ((double) cachedSongLength + 16 * bar, grid.getWidth() / pixelsPerTick);
 
     hBar.setRangeLimits (0.0, total, juce::dontSendNotification);
     hBar.setCurrentRange (scrollTicks, grid.getWidth() / pixelsPerTick, juce::dontSendNotification);
@@ -959,15 +984,30 @@ void PlaylistComponent::paint (juce::Graphics& g)
     const auto bar = (std::int64_t) ppq * song.beatsPerBar;
     const auto tracks = numTracks();
 
-    // the overview follows the clips (edits, undo, arrangement switches) and the view
+    // the overview follows clips, arrangement switches and their display colours. Hash the clip list only after
+    // the Song has actually published; most repaints are caused by playhead, hover and display animation.
     {
-        auto signature = song.playlist.size() * 1000003u + (std::size_t) song.currentArrangement;
-        for (const auto& c : song.playlist)
-            signature = signature * 31u + (std::size_t) (c.start * 131 + c.length * 7 + c.track * 257 + c.pattern + (c.muted ? 1 : 0));
-        if (signature != overviewSignature)
+        const auto publish = engine.getPublishCount();
+        if (publish != overviewPublishCount || song.currentArrangement != overviewArrangement)
         {
-            overviewSignature = signature;
-            overview.repaint();
+            auto signature = song.playlist.size() * 1000003u + (std::size_t) song.currentArrangement;
+            for (const auto& c : song.playlist)
+            {
+                signature = signature * 31u + (std::size_t) (c.start * 131 + c.length * 7 + c.track * 257
+                                                               + c.pattern + (c.muted ? 1 : 0)
+                                                               + (int) c.kind * 911 + c.channel * 1597 + c.automation * 2137 + c.offset * 3571);
+                if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
+                    signature = signature * 31u + song.patterns[(std::size_t) c.pattern].colour;
+                else if (c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) song.channels.size())
+                    signature = signature * 31u + song.channels[(std::size_t) c.channel].colour;
+            }
+            if (signature != overviewSignature)
+            {
+                overviewSignature = signature;
+                overview.repaint();
+            }
+            overviewPublishCount = publish;
+            overviewArrangement = song.currentArrangement;
         }
         updateScrollBars();
     }

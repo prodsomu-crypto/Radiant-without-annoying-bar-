@@ -25,6 +25,7 @@
 #include "ui/BrowserComponent.h"
 #include "ui/ExportDialog.h"
 
+#include <array>
 #include <cmath>
 #include <complex>
 
@@ -2725,12 +2726,13 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
 {
     const auto clip = g.getClipBounds();
     const auto& sp = spec();
-    std::vector<juce::Rectangle<int>> pinned;
+    std::array<juce::Rectangle<int>, 2> pinned {};
+    int pinnedCount = 0;
     for (auto dock : { MixerDock::left, MixerDock::right })
         if (const auto shift = pinOffset (dock); shift != 0)
         {
             const auto d = (int) dock;
-            pinned.emplace_back (blockStart[d] + shift, 0, blockEnd[d] - blockStart[d], getHeight());
+            pinned[(std::size_t) pinnedCount++] = { blockStart[d] + shift, 0, blockEnd[d] - blockStart[d], getHeight() };
         }
     const auto tracks = (int) engine.getSong().mixer.size();
     for (int t = 0; t < tracks; ++t)
@@ -2745,8 +2747,8 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
             continue;
         const juce::Graphics::ScopedSaveState state (g);
         if (dockOf (t) == MixerDock::middle)
-            for (const auto& r : pinned)
-                g.excludeClipRegion (r);
+            for (int i = 0; i < pinnedCount; ++i)
+                g.excludeClipRegion (pinned[(std::size_t) i]);
         if (meterShown)
             for (int ch = 0; ch < 2; ++ch)
                 paintMeterLevel (g, t, ch, juce::Rectangle<int> (meters.getX() + ch * (sp.meterWidth + 2), meters.getY(), sp.meterWidth, meters.getHeight()));
