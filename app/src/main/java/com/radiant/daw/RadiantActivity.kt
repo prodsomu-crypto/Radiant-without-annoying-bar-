@@ -256,10 +256,10 @@ private fun cacheMissingSample(
     val directory = File(context.filesDir, "imported-samples").apply {
         if (!exists() && !mkdirs()) throw IOException("Could not create the imported-samples folder.")
     }
-    val destination = File(directory, "sample-\${digest.take(32)}-\$safeName")
+    val destination = File(directory, "sample-${digest.take(32)}-$safeName")
     if (destination.isFile && destination.length() > 0L) return destination
 
-    val temporary = File(directory, "\${destination.name}.pending")
+    val temporary = File(directory, "${destination.name}.pending")
     temporary.delete()
     context.contentResolver.openInputStream(uri)?.use { input ->
         FileOutputStream(temporary).use { output -> input.copyTo(output) }
@@ -314,7 +314,7 @@ private suspend fun searchSafTreeForMissingSamples(
             }
             val name = child.name?.takeIf { it.isNotBlank() } ?: continue
             if (name.startsWith(".")) continue
-            val relativePath = if (parentPath.isEmpty()) name else "\$parentPath/\$name"
+            val relativePath = if (parentPath.isEmpty()) name else "$parentPath/$name"
             if (child.isDirectory) {
                 pending.addLast(child to relativePath)
                 continue
@@ -337,7 +337,7 @@ private suspend fun searchSafTreeForMissingSamples(
         try {
             val source = candidate.document
             val name = source.name ?: target.fileName
-            val identity = "\${source.uri}:\${source.length()}:\${source.lastModified()}"
+            val identity = "${source.uri}:${source.length()}:${source.lastModified()}"
             val local = cacheMissingSample(context, source.uri, name, identity)
             relocated.add(MissingSampleMatch(target.path, local))
         } catch (_: Exception) {
@@ -474,7 +474,7 @@ private fun RadiantApp() {
             )
             if (showResult) {
                 snackbarHostState.showSnackbar(
-                    "Found \${result.matches.size} of \${targets.size} missing samples. Checked \${result.scanned} items\$note"
+                    "Found ${result.matches.size} of ${targets.size} missing samples. Checked ${result.scanned} items$note"
                 )
             }
         } catch (error: Exception) {
@@ -523,7 +523,7 @@ private fun RadiantApp() {
                     }
                     NativeBridge.deliverAndroidMissingFile(savedPath, local.absolutePath, "")
                     NativeBridge.finishAndroidMissingFilesSearch(1, 1, name, false, "")
-                    snackbarHostState.showSnackbar("Located \$name")
+                    snackbarHostState.showSnackbar("Located $name")
                 } catch (error: Exception) {
                     NativeBridge.finishAndroidMissingFilesSearch(
                         0,
