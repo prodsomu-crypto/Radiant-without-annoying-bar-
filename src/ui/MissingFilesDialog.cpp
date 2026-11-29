@@ -7,11 +7,39 @@
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
 
+#include <atomic>
+#include <cctype>
+#include <mutex>
+
 namespace lynx
 {
 namespace
 {
 juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+
+class MissingFilesPanel;
+MissingFilesPanel* activeAndroidMissingFilesPanel = nullptr;
+std::atomic<int> pendingAndroidMissingAction { 0 };
+std::mutex androidMissingTargetMutex;
+std::string pendingAndroidMissingTarget;
+
+bool sameSamplePath (std::string a, std::string b)
+{
+    auto normalise = [] (std::string& p) {
+        for (auto& c : p)
+        {
+            if (c == '\\')
+                c = '/';
+            else
+                c = (char) std::tolower ((unsigned char) c);
+        }
+        while (p.size() > 1 && p.back() == '/')
+            p.pop_back();
+    };
+    normalise (a);
+    normalise (b);
+    return a == b;
+}
 
 // "Used by" names come from core/MissingFiles in English ("Audio clip: Hook", "Insert 3: effect", "Master: effect")
 juce::String userName (const std::string& user)
@@ -162,6 +190,52 @@ public:
     {
         stopTimer();
         search.reset();
+        if (activeAndroidMissingFilesPanel == this)
+            activeAndroidMissingFilesPanel = nullptr;
+    }
+
+    juce::String androidTargetsJson() const
+    {
+        juce::Array<juce::var> targets;
+        for (const auto& file : info.files)
+        {
+            if (! file.found.empty() || file.skipped)
+                continue;
+            auto target = std::make_unique<juce::DynamicObject>();
+            target->setProperty ("path", u8 (file.path));
+            target->setProperty ("fileName", u8 (pathFileName (file.path)));
+            targets.add (juce::var (target.release()));
+        }
+        return juce::JSON::toString (juce::var (targets));
+    }
+
+    void locatedByPath (const std::string& savedPath, const std::string& localPath)
+    {
+        if (localPath.empty())
+            return;
+        for (auto& file : info.files)
+            if (sameSamplePath (file.path, savedPath))
+            {
+                file.found = localPath;
+                file.skipped = false;
+                refresh();
+                status.setText (tr ("Located: {0}", { u8 (pathFileName (localPath)) }), juce::dontSendNotification);
+                return;
+            }
+    }
+
+    void androidSearchFinished (int foundCount, int scanned, const std::string& folder, bool cancelled, const std::string& error)
+    {
+        refresh();
+        juce::String message;
+        if (! error.empty())
+            message = tr ("Search failed: {0}", { u8 (error) });
+        else if (cancelled)
+            message = tr ("Search cancelled. {0} file(s) found.", { juce::String (foundCount) });
+        else
+            message = tr ("{0} found, {1} still missing. Checked {2} items in {3}.",
+                          { juce::String (foundCount), juce::String (stillMissing()), juce::String (scanned), u8 (folder) });
+        status.setText (message, juce::dontSendNotification);
     }
 
     std::function<void (const std::map<std::string, std::string>&)> onApply;
@@ -423,6 +497,11 @@ private:
     // --- actions ------------------------------------------------------------------------------
     void chooseSearchFolder()
     {
+       #if JUCE_ANDROID
+        pendingAndroidMissingAction.store (5, std::memory_order_release);
+        status.setText (tr ("Choose a folder to search, including its sub-folders."), juce::dontSendNotification);
+        return;
+       #endif
         chooser = lynx::ui::makeFileChooser (tr ("Search a folder (and its sub-folders) for the missing samples"),
                                                        folders.empty() ? juce::File::getSpecialLocation (juce::File::userHomeDirectory) : juce::File (u8 (folders.front())));
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
@@ -439,6 +518,15 @@ private:
         const auto row = list.getSelectedRow();
         if (page != Page::samples || row < 0 || row >= (int) info.files.size())
             return;
+       #if JUCE_ANDROID
+        {
+            std::lock_guard<std::mutex> lock (androidMissingTargetMutex);
+            pendingAndroidMissingTarget = info.files[(std::size_t) row].path;
+        }
+        pendingAndroidMissingAction.store (6, std::memory_order_release);
+        status.setText (tr ("Choose the replacement sample file."), juce::dontSendNotification);
+        return;
+       #endif
         const auto wanted = u8 (pathFileName (info.files[(std::size_t) row].path));
         const auto start = folders.empty() ? juce::File::getSpecialLocation (juce::File::userHomeDirectory) : juce::File (u8 (folders.front()));
         chooser = lynx::ui::makeFileChooser (tr ("Where is {0}?", { wanted }), start.getChildFile (wanted),
@@ -609,6 +697,44 @@ private:
 };
 } // namespace
 
+int takeAndroidMissingFilesAction() noexcept
+{
+    return pendingAndroidMissingAction.exchange (0, std::memory_order_acq_rel);
+}
+
+std::string androidMissingFilesTargetsJson()
+{
+    return activeAndroidMissingFilesPanel != nullptr ? activeAndroidMissingFilesPanel->androidTargetsJson().toStdString() : "[]";
+}
+
+std::string androidMissingFileTarget()
+{
+    std::lock_guard<std::mutex> lock (androidMissingTargetMutex);
+    return pendingAndroidMissingTarget;
+}
+
+void deliverAndroidMissingFile (const std::string& savedPath, const std::string& localPath, const std::string& error)
+{
+    juce::MessageManager::callAsync ([savedPath, localPath, error] {
+        if (activeAndroidMissingFilesPanel == nullptr)
+            return;
+        if (! error.empty())
+        {
+            activeAndroidMissingFilesPanel->androidSearchFinished (0, 0, {}, false, error);
+            return;
+        }
+        activeAndroidMissingFilesPanel->locatedByPath (savedPath, localPath);
+    });
+}
+
+void finishAndroidMissingFilesSearch (int found, int scanned, const std::string& folder, bool cancelled, const std::string& error)
+{
+    juce::MessageManager::callAsync ([found, scanned, folder, cancelled, error] {
+        if (activeAndroidMissingFilesPanel != nullptr)
+            activeAndroidMissingFilesPanel->androidSearchFinished (found, scanned, folder, cancelled, error);
+    });
+}
+
 std::vector<std::string> loadSearchFolders()
 {
     return parseFolderList (searchFoldersFile().loadFileAsString().toStdString());
@@ -634,6 +760,10 @@ void showMissingFilesDialog (MissingFilesInfo info, std::function<void (const st
     auto panel = std::make_unique<MissingFilesPanel> (std::move (info), true);
     panel->onApply = std::move (onApply);
     auto* raw = panel.get();
+    activeAndroidMissingFilesPanel = raw;
+   #if JUCE_ANDROID
+    pendingAndroidMissingAction.store (8, std::memory_order_release);
+   #endif
     auto* window = new MissingFilesWindow (std::move (panel), std::move (onClosed));
     window->setVisible (true);
     keepAboveMainWindow (*window);
