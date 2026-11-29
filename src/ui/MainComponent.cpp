@@ -236,8 +236,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
     // Pattern / Song: a two-segment switch (L toggles); right-click shows the matching panel
     // as in FL, a two-line switch in front of the transport buttons: pattern on top, song below
-    patternModeButton.setText (tr ("Pattern"));
-    songModeButton.setText (tr ("Song"));
+    // Pattern / Song are icon-only, side-by-side mode selectors in the compact toolbar.
     for (auto* b : { &patternModeButton, &songModeButton })
     {
         b->setOnColour (theme::colour::bg6);
@@ -816,13 +815,40 @@ void MainComponent::paint (juce::Graphics& g)
         g.drawRoundedRectangle (modeArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
     }
 
-    // play, stop and record share one quiet well
+    // play, stop and record share one narrow vertical well
     if (! transportArea.isEmpty())
     {
         g.setColour (colour::bg2);
         g.fillRoundedRectangle (transportArea.toFloat(), radius::lg);
         g.setColour (colour::border);
         g.drawRoundedRectangle (transportArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
+    }
+
+    // Live master-output oscilloscope, fed from the same post-mix samples as the output path.
+    if (! scopeArea.isEmpty())
+    {
+        const auto box = scopeArea.toFloat();
+        g.setColour (colour::bg1);
+        g.fillRoundedRectangle (box, radius::sm);
+        g.setColour (colour::border);
+        g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.0f);
+        const auto body = box.reduced (3.0f, 3.0f);
+        const auto centre = body.getCentreY();
+        g.setColour (colour::borderStrong.withAlpha (0.55f));
+        g.drawHorizontalLine (juce::roundToInt (centre), body.getX(), body.getRight());
+        juce::Path waveform;
+        const auto halfHeight = juce::jmax (1.0f, body.getHeight() * 0.46f);
+        for (std::size_t i = 0; i < scopeDisplaySamples.size(); ++i)
+        {
+            const auto x = body.getX() + body.getWidth() * (float) i / (float) (scopeDisplaySamples.size() - 1);
+            const auto y = centre - juce::jlimit (-1.0f, 1.0f, scopeDisplaySamples[i]) * halfHeight;
+            if (i == 0)
+                waveform.startNewSubPath (x, y);
+            else
+                waveform.lineTo (x, y);
+        }
+        g.setColour (colour::accent.withAlpha (0.9f));
+        g.strokePath (waveform, juce::PathStrokeType (1.25f));
     }
 
     // the hint bar sits in an inset well under the menu
@@ -868,8 +894,7 @@ void MainComponent::resized()
     const auto bar = juce::Rectangle<int> (0, 0, getWidth(), toolbarHeight);
     auto toolbar = bar.reduced (8, toolbarLayout.visible ? 5 : 3);
     const auto row1 = toolbar.getY(), row2 = toolbar.getY() + rowHeight + 2, h = rowHeight;
-    auto big = h + 14;                                        // transport buttons: big, centred on both rows (round 170e3)
-    auto bigWidth = h + 14;
+    // Transport controls share a narrow vertical column; the saved horizontal room is used by the live master scope.
     int gap = 17;                                             // a divider and the space around it (13 when compact)
     const auto grow = h - toolbarlayout::rowHeight (toolbarlayout::IconSize::medium); // wider panels for bigger rows
 
@@ -889,7 +914,7 @@ void MainComponent::resized()
         menuWidth = measureMenu();
     }
 
-    const auto modeWidth = juce::jmax (patternModeButton.getIdealWidth (h - 2), songModeButton.getIdealWidth (h - 2));
+    const auto modeWidth = 2 * h + 2; // two icon-only selectors side by side
     int tempoWidth = 96 + grow, timeWidth = 140 + grow;
     const int gridWidth = 148;
     // the snap and pattern captions: an icon (the magnet button / the pattern icon) and the longer of the two names
@@ -899,7 +924,10 @@ void MainComponent::resized()
 
     std::array<int, toolbarlayout::groupCount> widths {};
     const int tapWidth = juce::roundToInt (h * 0.8f); // the tempo tapper, right of the tempo (round 170e3)
-    widths[(std::size_t) Group::transport] = modeWidth + 8 + 3 * (bigWidth + 4) + 4 + tempoWidth + 2 + tapWidth + 4 + timeWidth;
+    const int scopeWidth = androidCompact ? 52 : 76;
+    const int controlWidth = h + 2;
+    const int controlHeight = 2 * h + 2;
+    widths[(std::size_t) Group::transport] = modeWidth + 6 + controlWidth + 6 + tempoWidth + 2 + tapWidth + 4 + timeWidth + 6 + scopeWidth;
     widths[(std::size_t) Group::master] = 2 * (h + 26) + 4; // two big knobs side by side (round 170e3)
     widths[(std::size_t) Group::record] = 5 * h + 8; // five per row (round 170e3)
     widths[(std::size_t) Group::snap] = captionWidth + gridWidth;
@@ -921,12 +949,10 @@ void MainComponent::resized()
     if (toolbarLayout.visible && toolbarLayout.isShown (Group::record) && ! visible[(std::size_t) Group::record])
     {
         compactRecord = true;
-        const auto before = 3 * (bigWidth + 4) + tempoWidth + timeWidth;
-        big = h + 6;
-        bigWidth = h + 4;
+        const auto before = tempoWidth + timeWidth;
         tempoWidth = 84 + grow;
         timeWidth = 104 + grow;
-        widths[(std::size_t) Group::transport] -= before - (3 * (bigWidth + 4) + tempoWidth + timeWidth);
+        widths[(std::size_t) Group::transport] += tempoWidth + timeWidth - before;
         widths[(std::size_t) Group::master] = 92; // the knobs over each other, as before
         widths[(std::size_t) Group::record] = 4 * h + 6;
         widths[(std::size_t) Group::snap] -= 16;
@@ -1069,6 +1095,7 @@ void MainComponent::resized()
     }
 
     snapLabelArea = patternLabelArea = transportArea = modeArea = {};
+    scopeArea = {};
 
     for (const auto& entry : toolbarLayout.entries)
     {
@@ -1117,20 +1144,25 @@ void MainComponent::resized()
             case Group::transport: // Pattern/Song switch, play, stop, record, tempo, time display with the song position under it
             {
                 auto mode = panel.removeFromLeft (modeWidth);
-                modeArea = mode.withY (row1).withHeight (2 * h + 2).expanded (3, 2);
-                put (patternModeButton, mode.withY (row1).withHeight (h).reduced (0, 1));
-                put (songModeButton, mode.withY (row2).withHeight (h).reduced (0, 1));
-                panel.removeFromLeft (8);
-                const auto y = panel.getCentreY() - big / 2;
+                modeArea = mode.withY (row1).withHeight (controlHeight).expanded (3, 2);
+                const auto modeY = row1 + (controlHeight - h) / 2;
+                put (patternModeButton, juce::Rectangle<int> (mode.getX(), modeY, h, h).reduced (0, 1));
+                put (songModeButton, juce::Rectangle<int> (mode.getX() + h + 2, modeY, h, h).reduced (0, 1));
+                panel.removeFromLeft (6);
 
-                transportArea = juce::Rectangle<int> (panel.getX(), y, 3 * bigWidth + 2 * 4, big);
-                for (auto* b : { &playButton, &stopButton, &recordButton })
+                const auto controls = panel.removeFromLeft (controlWidth);
+                transportArea = controls.withY (row1).withHeight (controlHeight);
+                const std::array<IconButton*, 3> transportButtons { &playButton, &stopButton, &recordButton };
+                const int buttonHeight = controlHeight / 3;
+                for (int i = 0; i < (int) transportButtons.size(); ++i)
                 {
-                    put (*b, juce::Rectangle<int> (panel.getX(), y, bigWidth, big).reduced (0, 3));
-                    panel.removeFromLeft (bigWidth + 4);
+                    const auto top = row1 + i * buttonHeight;
+                    const auto height = i == 2 ? controlHeight - 2 * buttonHeight : buttonHeight;
+                    put (*transportButtons[(std::size_t) i],
+                         juce::Rectangle<int> (controls.getX(), top, controlWidth, height).reduced (1, 0));
                 }
 
-                panel.removeFromLeft (4);
+                panel.removeFromLeft (6);
                 auto displays = juce::Rectangle<int> (panel.getX(), row1 + 3, panel.getWidth(), 2 * h - 6);
                 const int shownTimeWidth = juce::jmax (48, timeWidth - (androidCompact ? 18 : 0));
                 if (androidCompact)
@@ -1138,6 +1170,9 @@ void MainComponent::resized()
                     const auto meterSlot = displays.removeFromRight (18);
                     put (perfMeter, meterSlot.reduced (1, 2));
                 }
+                const auto scopeSlot = displays.removeFromRight (scopeWidth);
+                scopeArea = scopeSlot.reduced (1, 2);
+                displays.removeFromRight (6);
                 const auto displayHeight = displays.getHeight() - 10;
                 put (tempoDisplay, displays.withWidth (tempoWidth).withHeight (displayHeight));
                 put (tapTempoButton, displays.withTrimmedLeft (tempoWidth + 2).withWidth (tapWidth).withHeight (displayHeight));
@@ -1293,17 +1328,17 @@ void MainComponent::applyIconSizing (toolbarlayout::IconSize size)
 {
     appliedIconSize = size;
     rowHeight = toolbarlayout::rowHeight (size);
-    toolbarHeight = toolbarLayout.visible ? 2 * rowHeight + 12 : rowHeight + 6; // (round 170e3: room for the panel wells)
+    toolbarHeight = toolbarLayout.visible ? 2 * rowHeight + 8 : rowHeight + 6; // slightly tighter two-row toolbar
 
     const auto fraction = toolbarlayout::iconFraction (size), maxPx = toolbarlayout::iconMaxPx (size);
     for (auto* b : { &newButton, &openButton, &saveButton, &exportButton, &undoButton, &redoButton, &recordMenuButton, &newPatternButton,
                      &patternMenuButton, &pluginPickerButton, &metronomeButton, &typingPianoButton, &countInButton, &waitInputButton, &snapToggleButton,
-                     &blendButton, &tapTempoButton, &loopRecordButton, &stepEditButton, &punchButton })
+                     &blendButton, &tapTempoButton, &loopRecordButton, &stepEditButton, &punchButton, &patternModeButton, &songModeButton })
         b->setIconSizing (fraction, maxPx);
     for (auto& b : panelButtons)
         b.setIconSizing (fraction, maxPx);
-    for (auto* b : { &playButton, &stopButton, &recordButton }) // solid transport glyphs on big buttons (round 170e3)
-        b->setIconSizing (0.42f, maxPx + 2.0f);
+    for (auto* b : { &playButton, &stopButton, &recordButton }) // smaller glyphs for the stacked transport controls
+        b->setIconSizing (0.62f, juce::jmin (maxPx, 16.0f));
 
     ToolStrip::iconSize = size;
     pianoRoll.resized();
@@ -4178,7 +4213,13 @@ bool MainComponent::toolbarFrame (double nowMs)
     const auto moved = output.update (nowMs);
     timeDisplay.update();
     songPosition.update();
-    return moved || engine.getTransport().playing.load (std::memory_order_relaxed);
+    const auto playing = engine.getTransport().playing.load (std::memory_order_relaxed);
+    if (playing && ! scopeArea.isEmpty())
+    {
+        engine.copyScope (scopeDisplaySamples.data(), (int) scopeDisplaySamples.size());
+        repaint (scopeArea);
+    }
+    return moved || playing;
 }
 
 void MainComponent::timerCallback()
