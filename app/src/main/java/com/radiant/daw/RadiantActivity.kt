@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.documentfile.provider.DocumentFile
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,6 +84,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.Locale
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -183,6 +185,166 @@ private suspend fun copyStagedDocumentToUri(context: Context, file: File, uri: U
     context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
         file.inputStream().use { input -> input.copyTo(output) }
     } ?: throw IOException("The selected document provider did not open a writable stream.")
+}
+
+
+private data class MissingSampleTarget(val path: String, val fileName: String)
+private data class MissingSampleMatch(val savedPath: String, val file: File)
+private data class MissingSampleSearchResult(
+    val matches: List<MissingSampleMatch>,
+    val scanned: Int,
+    val limitReached: Boolean,
+)
+
+private data class MissingSampleCandidate(
+    val document: DocumentFile,
+    val score: Int,
+)
+
+private fun parseMissingSampleTargets(json: String): List<MissingSampleTarget> {
+    val array = org.json.JSONArray(json)
+    return buildList {
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val path = item.optString("path")
+            val fileName = item.optString("fileName")
+            if (path.isNotBlank() && fileName.isNotBlank()) {
+                add(MissingSampleTarget(path, fileName))
+            }
+        }
+    }
+}
+
+private fun missingPathParts(path: String): List<String> =
+    path.split(Regex("[/\\\\]+")).filter { it.isNotBlank() }
+
+private fun sampleRelocationScore(savedPath: String, candidateRelativePath: String): Int {
+    val saved = missingPathParts(savedPath)
+    val candidate = candidateRelativePath.split('/').filter { it.isNotBlank() }
+    if (saved.isEmpty() || candidate.isEmpty() ||
+        !saved.last().equals(candidate.last(), ignoreCase = true)
+    ) {
+        return 0
+    }
+
+    var score = 1
+    var savedIndex = saved.lastIndex - 1
+    var candidateIndex = candidate.lastIndex - 1
+    while (savedIndex >= 0 && candidateIndex >= 0 &&
+        saved[savedIndex].equals(candidate[candidateIndex], ignoreCase = true)
+    ) {
+        score++
+        savedIndex--
+        candidateIndex--
+    }
+    return score
+}
+
+private fun cacheMissingSample(
+    context: Context,
+    uri: Uri,
+    displayName: String,
+    sourceIdentity: String = uri.toString(),
+): File {
+    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\')
+        .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+        .take(120)
+        .ifBlank { "sample.bin" }
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(sourceIdentity.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    val directory = File(context.filesDir, "imported-samples").apply {
+        if (!exists() && !mkdirs()) throw IOException("Could not create the imported-samples folder.")
+    }
+    val destination = File(directory, "sample-\${digest.take(32)}-\$safeName")
+    if (destination.isFile && destination.length() > 0L) return destination
+
+    val temporary = File(directory, "\${destination.name}.pending")
+    temporary.delete()
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        FileOutputStream(temporary).use { output -> input.copyTo(output) }
+    } ?: throw IOException("Android could not read the selected sample.")
+    if (!temporary.isFile || temporary.length() == 0L) {
+        temporary.delete()
+        throw IOException("The selected sample is empty or unavailable.")
+    }
+    try {
+        Files.move(
+            temporary.toPath(),
+            destination.toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE,
+        )
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+    return destination
+}
+
+private suspend fun searchSafTreeForMissingSamples(
+    context: Context,
+    treeUri: Uri,
+    targets: List<MissingSampleTarget>,
+): MissingSampleSearchResult = withContext(Dispatchers.IO) {
+    if (targets.isEmpty()) return@withContext MissingSampleSearchResult(emptyList(), 0, false)
+    val root = DocumentFile.fromTreeUri(context, treeUri)
+        ?: throw IOException("Android did not grant access to that folder.")
+    if (!root.isDirectory) throw IOException("The selected location is not a folder.")
+
+    val targetsByName = targets.groupBy { it.fileName.lowercase(Locale.ROOT) }
+    val best = mutableMapOf<String, MissingSampleCandidate>()
+    val pending = java.util.ArrayDeque<Pair<DocumentFile, String>>()
+    pending.addLast(root to "")
+    var scanned = 0
+    var limitReached = false
+    val maxEntries = 2_000_000
+
+    while (pending.isNotEmpty() && scanned < maxEntries) {
+        val (directory, parentPath) = pending.removeLast()
+        val children = try {
+            directory.listFiles()
+        } catch (_: Exception) {
+            continue
+        }
+        for (child in children) {
+            scanned++
+            if (scanned >= maxEntries) {
+                limitReached = true
+                break
+            }
+            val name = child.name?.takeIf { it.isNotBlank() } ?: continue
+            if (name.startsWith(".")) continue
+            val relativePath = if (parentPath.isEmpty()) name else "\$parentPath/\$name"
+            if (child.isDirectory) {
+                pending.addLast(child to relativePath)
+                continue
+            }
+
+            val matches = targetsByName[name.lowercase(Locale.ROOT)] ?: continue
+            for (target in matches) {
+                val score = sampleRelocationScore(target.path, relativePath)
+                val previous = best[target.path]
+                if (score > 0 && (previous == null || score > previous.score)) {
+                    best[target.path] = MissingSampleCandidate(child, score)
+                }
+            }
+        }
+    }
+
+    val relocated = mutableListOf<MissingSampleMatch>()
+    for (target in targets) {
+        val candidate = best[target.path] ?: continue
+        try {
+            val source = candidate.document
+            val name = source.name ?: target.fileName
+            val identity = "\${source.uri}:\${source.length()}:\${source.lastModified()}"
+            val local = cacheMissingSample(context, source.uri, name, identity)
+            relocated.add(MissingSampleMatch(target.path, local))
+        } catch (_: Exception) {
+            // Keep the item marked missing; the user can still locate it individually.
+        }
+    }
+    MissingSampleSearchResult(relocated, scanned, limitReached)
 }
 
 class RadiantActivity : ComponentActivity() {
@@ -292,6 +454,92 @@ private fun RadiantApp() {
         }
     }
 
+    var pendingMissingSamplePath by rememberSaveable { mutableStateOf("") }
+
+    suspend fun runMissingSampleTreeSearch(treeUri: Uri, showResult: Boolean) {
+        try {
+            val targets = parseMissingSampleTargets(NativeBridge.getAndroidMissingFilesTargets())
+            val result = searchSafTreeForMissingSamples(context, treeUri, targets)
+            result.matches.forEach { match ->
+                NativeBridge.deliverAndroidMissingFile(match.savedPath, match.file.absolutePath, "")
+            }
+            val folderName = DocumentFile.fromTreeUri(context, treeUri)?.name ?: "selected folder"
+            val note = if (result.limitReached) " Search limit reached." else ""
+            NativeBridge.finishAndroidMissingFilesSearch(
+                result.matches.size,
+                result.scanned,
+                folderName + note,
+                false,
+                "",
+            )
+            if (showResult) {
+                snackbarHostState.showSnackbar(
+                    "Found \${result.matches.size} of \${targets.size} missing samples. Checked \${result.scanned} items\$note"
+                )
+            }
+        } catch (error: Exception) {
+            NativeBridge.finishAndroidMissingFilesSearch(
+                0,
+                0,
+                "",
+                false,
+                error.message ?: "Could not search the selected folder.",
+            )
+            if (showResult) snackbarHostState.showSnackbar(
+                error.message ?: "Could not search the selected folder."
+            )
+        }
+    }
+
+    val missingSampleFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) {
+            NativeBridge.finishAndroidMissingFilesSearch(0, 0, "", true, "")
+        } else {
+            val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, access) }
+                .recoverCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            projectPreferences.edit().putString("missing_sample_tree_uri", uri.toString()).apply()
+            scope.launch { runMissingSampleTreeSearch(uri, true) }
+        }
+    }
+
+    val missingSampleFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val savedPath = pendingMissingSamplePath
+        pendingMissingSamplePath = ""
+        if (uri == null) {
+            NativeBridge.finishAndroidMissingFilesSearch(0, 0, "", true, "")
+        } else if (savedPath.isNotBlank()) {
+            scope.launch {
+                try {
+                    val name = contentDisplayName(context, uri) ?: "sample.bin"
+                    val local = withContext(Dispatchers.IO) {
+                        cacheMissingSample(context, uri, name, uri.toString())
+                    }
+                    NativeBridge.deliverAndroidMissingFile(savedPath, local.absolutePath, "")
+                    NativeBridge.finishAndroidMissingFilesSearch(1, 1, name, false, "")
+                    snackbarHostState.showSnackbar("Located \$name")
+                } catch (error: Exception) {
+                    NativeBridge.finishAndroidMissingFilesSearch(
+                        0,
+                        0,
+                        "",
+                        false,
+                        error.message ?: "Could not import the selected sample.",
+                    )
+                    snackbarHostState.showSnackbar(
+                        error.message ?: "Could not import the selected sample."
+                    )
+                }
+            }
+        }
+    }
+
     val soundFontLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             NativeBridge.deliverAndroidSoundFont("", "")
@@ -386,6 +634,22 @@ private fun RadiantApp() {
             when (NativeBridge.takeAndroidStorageAction()) {
                 1 -> openDocumentLauncher.launch(arrayOf("*/*"))
                 4 -> soundFontLauncher.launch(arrayOf("*/*"))
+                5 -> missingSampleFolderLauncher.launch(null)
+                6 -> {
+                    pendingMissingSamplePath = NativeBridge.getAndroidMissingFileTarget()
+                    if (pendingMissingSamplePath.isBlank()) {
+                        snackbarHostState.showSnackbar("Select a missing sample first.")
+                    } else {
+                        missingSampleFileLauncher.launch(arrayOf("*/*"))
+                    }
+                }
+                8 -> {
+                    val rememberedTree = projectPreferences.getString("missing_sample_tree_uri", null)
+                        ?.let(Uri::parse)
+                    if (rememberedTree != null) {
+                        scope.launch { runMissingSampleTreeSearch(rememberedTree, false) }
+                    }
+                }
                 2 -> {
                     val name = NativeBridge.getAndroidProjectName().ifBlank { "Untitled" }
                         .removeSuffix(".lynx").removeSuffix(".radiant")
