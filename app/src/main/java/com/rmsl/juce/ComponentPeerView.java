@@ -541,7 +541,10 @@ public final class ComponentPeerView extends ViewGroup
                 return super.onKeyDown (keyCode, event);
             case KeyEvent.KEYCODE_BACK:
             {
-                backButtonPressed();
+                // JUCE's default Android callback calls Activity.finish() when it is not handled by
+                // a JUCEApplication. Radiant is hosted by a Compose Activity, so route Back directly
+                // to the native window manager and always consume it; Home still backgrounds normally.
+                com.radiant.daw.NativeBridge.handleAndroidBackButton();
                 return true;
             }
 
