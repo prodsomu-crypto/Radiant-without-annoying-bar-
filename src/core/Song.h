@@ -1131,6 +1131,73 @@ struct Note
     bool operator== (const Note&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 
+// Resize a note without time-stretching its MPE pitch curve. Curve fractions are still stored relative to
+// the note for serialization, but this remaps them from their original tick positions into the new note.
+// A left-edge trim samples the curve at the new start; a right-edge trim samples it at the new end.
+inline void resizeNotePreservingPitchTiming (Note& note, std::int64_t newStart, std::int64_t newLength)
+{
+    const auto oldLength = juce::jmax<std::int64_t> (1, note.length);
+    newLength = std::max<std::int64_t> (1, newLength);
+    if (note.pitchCurve.empty())
+    {
+        note.start = newStart;
+        note.length = newLength;
+        return;
+    }
+
+    const auto startOffset = (double) newStart - (double) note.start;
+    const auto endOffset = startOffset + (double) newLength;
+    const auto epsilon = 1.0e-9 * std::max ({ 1.0, (double) oldLength, (double) newLength });
+    const auto pitchAtOldTick = [&] (double tick)
+    {
+        return evalPitchCurveCents (note.pitchCurve, tick / (double) oldLength) * 0.01f;
+    };
+
+    std::vector<NotePitchPoint> adjusted;
+    adjusted.reserve (note.pitchCurve.size() + 2);
+    const auto addOrReplace = [&] (double frac, float semitones)
+    {
+        for (auto& pt : adjusted)
+            if (std::abs (pt.frac - frac) < 1.0e-9)
+            {
+                pt.semitones = semitones;
+                return;
+            }
+        adjusted.push_back ({ frac, semitones });
+    };
+
+    // When trimming from the left, preserve the pitch at the new note start as the curve's new first value.
+    if (startOffset > epsilon)
+        addOrReplace (0.0, pitchAtOldTick (startOffset));
+
+    for (const auto& pt : note.pitchCurve)
+    {
+        const auto oldTick = pt.frac * (double) oldLength;
+        const auto newTick = oldTick - startOffset;
+        if (newTick < -epsilon || newTick > (double) newLength + epsilon)
+            continue;
+
+        // The sampled boundaries below replace any point that lands exactly on a trimmed edge.
+        if ((startOffset > epsilon && std::abs (newTick) <= epsilon)
+            || (endOffset < (double) oldLength - epsilon && std::abs (newTick - (double) newLength) <= epsilon))
+            continue;
+
+        addOrReplace (std::clamp (newTick / (double) newLength, 0.0, 1.0), pt.semitones);
+    }
+
+    // A shortened right edge is a real crop: retain the interpolated value at the cut, not points beyond it.
+    if (endOffset < (double) oldLength - epsilon)
+        addOrReplace (1.0, pitchAtOldTick (endOffset));
+
+    if (adjusted.empty())
+        addOrReplace (0.0, pitchAtOldTick (startOffset));
+
+    std::sort (adjusted.begin(), adjusted.end(), [] (const auto& a, const auto& b) { return a.frac < b.frac; });
+    note.pitchCurve = std::move (adjusted);
+    note.start = newStart;
+    note.length = newLength;
+}
+
 constexpr int noteColourCount = 16;
 
 // Swing delay (FL's formula, docs/analise/REA_rodada3.md §3): only notes whose nearest step
