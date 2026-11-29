@@ -454,8 +454,8 @@ private:
     bool gliding = false;
     // `immediate`: a trackpad's smooth scroll moves the view at once (the fingers carry it; round 170e)
     void glideBy (double ticks, double pixels, bool immediate = false);
-    void glideFrame();
-    juce::VBlankAttachment vblank { this, [this] { glideFrame(); } };
+    void glideFrame (double nowMs);
+    double lastGlideFrameMs = 0.0;
     ui::FrameTicker frames { *this, [this] (double ms) { return liveFrame (ms); } };
 
     void zoomAroundCentre (double factor);

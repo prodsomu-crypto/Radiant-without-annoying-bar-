@@ -342,7 +342,6 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     engine.addChangeListener (this);
     EditorGlobals::get().addChangeListener (this);
     refreshChannelBox();
-    startTimerHz (30);
 }
 
 PianoRollComponent::~PianoRollComponent()
@@ -4013,6 +4012,7 @@ void PianoRollComponent::glideBy (double ticks, double pixels, bool immediate)
     {
         glideX.jumpTo (scrollTicks);
         glideY.jumpTo (scrollY);
+        lastGlideFrameMs = 0.0;
         gliding = true;
     }
 
@@ -4024,33 +4024,44 @@ void PianoRollComponent::glideBy (double ticks, double pixels, bool immediate)
         scrollTicks = glideX.target;
         scrollY = (int) std::round (glideY.target);
         gliding = false;
+        lastGlideFrameMs = 0.0;
         updateScrollBars();
         glideX.jumpTo (scrollTicks);
         glideY.jumpTo (scrollY);
         repaint();
         return;
     }
-    glideFrame();
+
+    // The shared frame ticker owns the animation cadence; no permanent per-editor VBlank callback.
+    frames.wake();
 }
 
-void PianoRollComponent::glideFrame()
+void PianoRollComponent::glideFrame (double nowMs)
 {
     if (! gliding)
+    {
+        lastGlideFrameMs = 0.0;
         return;
+    }
 
     // someone else moved the view (scroll bar, zoom, pan): the glide gives way
     if (std::abs (scrollTicks - glideX.current) > 1e-6 || std::abs ((double) scrollY - std::round (glideY.current)) > 0.5)
     {
         gliding = false;
+        lastGlideFrameMs = 0.0;
         return;
     }
 
-    scrollTicks = glideX.step (0.45, 0.5 / pixelsPerTick);
-    scrollY = (int) std::round (glideY.step (0.45, 1.0));
+    const auto elapsedMs = lastGlideFrameMs > 0.0 ? nowMs - lastGlideFrameMs : 1000.0 / 60.0;
+    lastGlideFrameMs = nowMs;
+    scrollTicks = glideX.stepForElapsed (elapsedMs, 0.45, 0.5 / pixelsPerTick);
+    scrollY = (int) std::round (glideY.stepForElapsed (elapsedMs, 0.45, 1.0));
     glideY.current = scrollY;
     updateScrollBars();
     glideX.current = scrollTicks; // the scroll bar may have clamped it
     gliding = glideX.isMoving() || glideY.isMoving();
+    if (! gliding)
+        lastGlideFrameMs = 0.0;
     repaint();
 }
 
@@ -4727,28 +4738,29 @@ NoteMask PianoRollComponent::soundingNow() const
     return all;
 }
 
-void PianoRollComponent::timerCallback()
+bool PianoRollComponent::playheadFrame (double nowMs)
 {
-    if (! isShowing())
-        return; // hidden editors keep no 30 Hz polling loop active
+    glideFrame (nowMs);
 
-    if (channelBox.getSelectedId() != (allChannels ? allChannelsId : engine.getSelectedChannel() + 1))
-        refreshChannelBox();
-    updateChordReadout();
-
-    // the keys the channel plays light up on the keyboard (song, pattern, typing keyboard, MIDI)
-    if (const auto lit = soundingNow(); lit != litKeys)
+    // Lightweight editor state polling stays on the shared ticker, at 30 Hz at most while active
+    // and on its low-cost idle poll when the transport is stopped.
+    if (lastUiPollMs <= 0.0 || nowMs - lastUiPollMs >= 1000.0 / 30.0)
     {
-        litKeys = lit;
-        repaint (0, headerHeight, keyboardWidth, getHeight() - headerHeight);
+        lastUiPollMs = nowMs;
+        if (channelBox.getSelectedId() != (allChannels ? allChannelsId : engine.getSelectedChannel() + 1))
+            refreshChannelBox();
+        updateChordReadout();
+
+        if (const auto lit = soundingNow(); lit != litKeys)
+        {
+            litKeys = lit;
+            repaint (0, headerHeight, keyboardWidth, getHeight() - headerHeight);
+        }
+
+        if (const bool isPlaying = engine.getTransport().playing.load(); playButton.getToggleState() != isPlaying)
+            playButton.setToggleState (isPlaying, juce::dontSendNotification);
     }
 
-    if (const bool playing = engine.getTransport().playing.load(); playButton.getToggleState() != playing)
-        playButton.setToggleState (playing, juce::dontSendNotification);
-}
-
-bool PianoRollComponent::playheadFrame (double)
-{
     auto& transport = engine.getTransport();
     auto tick = -1.0;
     const auto playing = transport.playing.load();
@@ -4802,7 +4814,7 @@ bool PianoRollComponent::playheadFrame (double)
             dirty (after);
         }
     }
-    return playing || moved;
+    return playing || moved || gliding;
 }
 // --- round 168g: FL's Piano roll File / Edit / View items ----------------------------------------------------------------
 

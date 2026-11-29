@@ -39,8 +39,7 @@ class ChannelRackComponent final : public juce::Component,
                                    public juce::FileDragAndDropTarget,
                                    public juce::DragAndDropTarget,
                                    public ui::HintSource,
-                                   private juce::ChangeListener,
-                                   private juce::Timer
+                                   private juce::ChangeListener
 {
 public:
     // LYNX extra (on by default; Options › General "Playhead column in the Channel Rack"): a soft highlight of the
@@ -165,7 +164,6 @@ private:
     enum class Area { none, mute, pan, volume, route, name, select, grid, addRow, laneLevels, lane, loop };
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void timerCallback() override;
     // the playing step (and the selectors' hit flashes), at the display's refresh (round 174e; was the 30 Hz timer)
     bool playheadFrame (double nowMs);
     void followPlayhead();

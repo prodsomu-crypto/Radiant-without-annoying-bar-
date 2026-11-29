@@ -157,7 +157,6 @@ ChannelRackComponent::ChannelRackComponent (AudioEngine& e)
     engine.getLevelsBroadcaster().addChangeListener (this);
     previews.setSender ([this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on); });
     updateSize();
-    startTimerHz (30);
 }
 
 ChannelRackComponent::~ChannelRackComponent()
@@ -2948,12 +2947,9 @@ void ChannelRackComponent::changeListenerCallback (juce::ChangeBroadcaster* sour
     repaint();
 }
 
-void ChannelRackComponent::timerCallback()
+bool ChannelRackComponent::playheadFrame (double)
 {
-    if (! isShowing())
-        return; // hidden panels do not poll automation or schedule UI work
-
-    // the channels' volume / pan knobs follow their automation (issue #12): only the automated knobs repaint
+    // Automation values are published by the audio engine; only repaint rows when the published target set changes.
     if (const auto& shown = engine.getAutomationDisplay(); shown.getGeneration() != shownAutomation)
     {
         shownAutomation = shown.getGeneration();
@@ -2961,17 +2957,13 @@ void ChannelRackComponent::timerCallback()
         for (const auto& t : shown.automatedTargets())
             if (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan)
                 rows.push_back (t.index);
-        if (isShowing())
-            for (const auto list : { &rows, &automatedRows })
-                for (const auto r : *list)
-                    if (r >= 0 && r < (int) engine.getSong().channels.size())
-                        repaint (controlBounds (Area::pan, r).getUnion (controlBounds (Area::volume, r)).expanded (2));
+        for (const auto list : { &rows, &automatedRows })
+            for (const auto r : *list)
+                if (r >= 0 && r < (int) engine.getSong().channels.size())
+                    repaint (controlBounds (Area::pan, r).getUnion (controlBounds (Area::volume, r)).expanded (2));
         automatedRows = std::move (rows);
     }
-}
 
-bool ChannelRackComponent::playheadFrame (double)
-{
     auto& transport = engine.getTransport();
     auto step = -1;
     const auto playing = transport.playing.load();

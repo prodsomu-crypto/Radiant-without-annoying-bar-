@@ -385,6 +385,19 @@ struct Glide
             current = target;
         return current;
     }
+
+    // Refresh-rate-independent equivalent of step(): preserves the 60 Hz feel at 30, 90, 120 or 144 Hz.
+    // elapsedMs is capped after a stall so a resumed window never makes one enormous scroll jump.
+    double stepForElapsed (double elapsedMs, double fraction = 0.45, double settle = 0.5) noexcept
+    {
+        const auto frames = std::clamp (elapsedMs, 0.0, 250.0) / (1000.0 / 60.0);
+        const auto perFrame = std::clamp (fraction, 0.0, 1.0);
+        const auto adjusted = perFrame >= 1.0 ? 1.0 : 1.0 - std::pow (1.0 - perFrame, frames);
+        current += (target - current) * adjusted;
+        if (std::abs (target - current) < settle)
+            current = target;
+        return current;
+    }
 };
 
 // Value on the straight line from (x0, v0) to (x1, v1) at x (the event lane's right-drag line), 0..1.

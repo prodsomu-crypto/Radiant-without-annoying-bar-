@@ -39,7 +39,6 @@ class PianoRollComponent final : public juce::Component,
                                  public juce::FileDragAndDropTarget,
                                  public juce::DragAndDropTarget,
                                  private juce::ChangeListener,
-                                 private juce::Timer,
                                  private juce::ScrollBar::Listener
 {
 public:
@@ -180,7 +179,6 @@ private:
     };
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
-    void timerCallback() override;
     // the playhead, at the display's refresh (round 174e; it was on the 30 Hz timer)
     bool playheadFrame (double nowMs);
     void scrollBarMoved (juce::ScrollBar*, double) override;
@@ -347,10 +345,10 @@ private:
     // smooth wheel scrolling
     gesture::Glide glideX, glideY;
     bool gliding = false;
+    double lastGlideFrameMs = 0.0, lastUiPollMs = 0.0;
     // `immediate`: a trackpad's smooth scroll moves the view at once (the fingers carry it; round 170e)
     void glideBy (double ticks, double pixels, bool immediate = false);
-    void glideFrame();
-    juce::VBlankAttachment vblank { this, [this] { glideFrame(); } };
+    void glideFrame (double nowMs);
     ui::FrameTicker frames { *this, [this] (double ms) { return playheadFrame (ms); } };
 
     double pixelsPerTick = 24.0 / ticksPerStep; // 24 px per step

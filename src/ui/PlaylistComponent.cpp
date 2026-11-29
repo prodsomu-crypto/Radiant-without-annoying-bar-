@@ -6124,6 +6124,7 @@ void PlaylistComponent::glideBy (double ticks, double pixels, bool immediate)
     {
         glideX.jumpTo (scrollTicks);
         glideY.jumpTo (scrollY);
+        lastGlideFrameMs = 0.0;
         gliding = true;
     }
 
@@ -6137,39 +6138,51 @@ void PlaylistComponent::glideBy (double ticks, double pixels, bool immediate)
         scrollTicks = glideX.target;
         scrollY = (int) std::round (glideY.target);
         gliding = false;
+        lastGlideFrameMs = 0.0;
         updateScrollBars();
         glideX.jumpTo (scrollTicks); // the scroll bar may have clamped it
         glideY.jumpTo (scrollY);
         repaintScrolled();
         return;
     }
-    glideFrame();
+
+    // Reuse the playhead ticker rather than keeping a separate VBlank callback alive while idle.
+    frames.wake();
 }
 
-void PlaylistComponent::glideFrame()
+void PlaylistComponent::glideFrame (double nowMs)
 {
     if (! gliding)
+    {
+        lastGlideFrameMs = 0.0;
         return;
+    }
 
     // someone else moved the view (scroll bar, zoom, pan, playback follow): the glide gives way
     if (std::abs (scrollTicks - glideX.current) > 1e-6 || std::abs ((double) scrollY - std::round (glideY.current)) > 0.5)
     {
         gliding = false;
+        lastGlideFrameMs = 0.0;
         return;
     }
 
-    // whole pixels sideways (round 174e2: the cached picture then shifts instead of being painted again), at least one
-    // pixel towards the target each frame
+    const auto elapsedMs = lastGlideFrameMs > 0.0 ? nowMs - lastGlideFrameMs : 1000.0 / 60.0;
+    lastGlideFrameMs = nowMs;
+
+    // whole pixels sideways (round 174e2: the cached picture shifts instead of being painted again), at least one
+    // pixel towards the target per frame
     const auto fromPixels = scrollTicks * pixelsPerTick;
-    const auto steppedPixels = glideX.step (0.45, 0.5 / pixelsPerTick) * pixelsPerTick;
+    const auto steppedPixels = glideX.stepForElapsed (elapsedMs, 0.45, 0.5 / pixelsPerTick) * pixelsPerTick;
     scrollTicks = (glideX.target * pixelsPerTick > fromPixels ? std::ceil (steppedPixels - 1.0e-6) : std::floor (steppedPixels + 1.0e-6)) / pixelsPerTick;
     if ((glideX.target - scrollTicks) * (glideX.target * pixelsPerTick - fromPixels) < 0.0) // (never past the target)
         scrollTicks = glideX.target;
-    scrollY = (int) std::round (glideY.step (0.45, 1.0));
+    scrollY = (int) std::round (glideY.stepForElapsed (elapsedMs, 0.45, 1.0));
     glideY.current = scrollY;
     updateScrollBars();
     glideX.current = scrollTicks;
     gliding = glideX.isMoving() || glideY.isMoving();
+    if (! gliding)
+        lastGlideFrameMs = 0.0;
     repaintScrolled();
 }
 
@@ -6321,6 +6334,7 @@ void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 
 bool PlaylistComponent::liveFrame (double nowMs)
 {
+    glideFrame (nowMs);
     auto& transport = engine.getTransport();
     const auto& song = engine.getSong();
     const auto playing = transport.playing.load();
@@ -6404,7 +6418,7 @@ bool PlaylistComponent::liveFrame (double nowMs)
                 repaint (0, headerHeight, headerWidth, getHeight() - headerHeight);
         }
     }
-    return playing || moved || live;
+    return playing || moved || live || gliding;
 }
 
 // Performance mode (round 165m): the launched clips (a bright frame and, with "Performance clip progress", how far the

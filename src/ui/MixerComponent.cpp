@@ -2943,6 +2943,9 @@ juce::Rectangle<int> EffectsPanel::inputBoxBounds() const
 
 void EffectsPanel::timerCallback()
 {
+    if (! isShowing())
+        return; // hidden mixer panels should not poll input meters or inspect effect layout
+
     // the input level of the shown insert (the strips read their own); decays like a meter
     const auto& mixer = engine.getSong().mixer;
     const auto hasInput = track >= 0 && track < (int) mixer.size() && mixer[(std::size_t) track].inputChannel >= 0;

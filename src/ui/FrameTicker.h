@@ -84,9 +84,14 @@ private:
     void attach()
     {
         vblank = juce::VBlankAttachment (&owner, [this] (double seconds) { onVBlank (seconds); });
-        attachedNow().fetch_add (1, std::memory_order_relaxed);
-        quiet = 0;
-        lastVBlankMs = juce::Time::getMillisecondCounterHiRes();
+        // Some Android/window configurations have no usable vertical-blank source. In that case
+        // the idle timer remains the fallback; do not report a phantom attached ticker.
+        if (! vblank.isEmpty())
+        {
+            attachedNow().fetch_add (1, std::memory_order_relaxed);
+            quiet = 0;
+            lastVBlankMs = juce::Time::getMillisecondCounterHiRes();
+        }
     }
 
     void detach()
