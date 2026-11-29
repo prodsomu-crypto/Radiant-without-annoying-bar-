@@ -1136,7 +1136,7 @@ struct Note
 // A left-edge trim samples the curve at the new start; a right-edge trim samples it at the new end.
 inline void resizeNotePreservingPitchTiming (Note& note, std::int64_t newStart, std::int64_t newLength)
 {
-    const auto oldLength = juce::jmax<std::int64_t> (1, note.length);
+    const auto oldLength = std::max<std::int64_t> (1, note.length);
     newLength = std::max<std::int64_t> (1, newLength);
     if (note.pitchCurve.empty())
     {
