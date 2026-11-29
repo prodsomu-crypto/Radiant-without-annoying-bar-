@@ -2,6 +2,12 @@ name: Build Radiant APK (Release)
 on:
   workflow_dispatch:
   push:
+
+# Keep only the newest Android Release build for a branch; older queued builds waste runners.
+concurrency:
+  group: radiant-android-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
