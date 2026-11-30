@@ -29,7 +29,7 @@ wavetrav::Patch makePatch (int family, int variation, const std::string& name)
     patch.vol.clear();
     patch.mutes = { wavetrav::Mute {} };
 
-    const float bend = ((float) variation - 4.5f) * 0.012f;
+    const float bend = ((float) variation / 62.0f - 0.5f) * 0.12f;
     Curve wave;
     switch (family)
     {
@@ -105,9 +105,9 @@ std::vector<Preset> waveTravellerBank()
         { "Fast Chirp", "Motion", "fast" }
     };
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 63; ++i)
         {
-            const auto name = std::string (families[f].name) + " " + (i < 9 ? "0" : "") + std::to_string (i + 1);
+            const auto name = std::string (families[f].name) + " " + (i < 9 ? "00" : i < 99 ? "0" : "") + std::to_string (i + 1);
             auto patch = makePatch (f, i, name);
             for (auto& keyPatch : state.patches)
                 copyPatchSettings (keyPatch, patch);
