@@ -177,7 +177,8 @@ std::optional<float> sytrusTarget (const sytrus::Setting& p, int family, int var
 {
     const auto n = lower (p.name);
     const auto& f = families[family];
-    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);\n    const float wiggle = (position * 2.0f - 1.0f) * 0.12f;
+    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);
+    const float wiggle = (position * 2.0f - 1.0f) * 0.12f;
 
     if (n == "master level") return 0.88f + wiggle * 0.35f;
     if (n == "master lfo") return 0.5f + wiggle;
@@ -237,7 +238,8 @@ std::optional<float> harmorTarget (const harmorui::Control& p, int family, int v
 {
     const auto n = lower (p.name);
     const auto& f = families[family];
-    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);\n    const float wobble = (position * 2.0f - 1.0f) * 0.12f;
+    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);
+    const float wobble = (position * 2.0f - 1.0f) * 0.12f;
 
     if (n.find ("phase start") != std::string::npos) return 0.08f + 0.035f * (float) (variation % 6);
     if (n.find ("phase randomness") != std::string::npos) return family == 4 || family == 6 ? 0.38f : 0.08f;
