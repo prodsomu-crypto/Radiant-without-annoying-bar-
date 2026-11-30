@@ -396,15 +396,13 @@ std::shared_ptr<const NoiseSample> loadNoise (std::string path)
 {
     static std::mutex mutex;
     static std::map<std::string, std::shared_ptr<const NoiseSample>> cache;
-    if (path.empty())
-        return nullptr;
+    const auto key = path.empty() ? std::string ("builtin:morphine-noise") : path;
     {
         const std::lock_guard<std::mutex> lock (mutex);
-        if (const auto it = cache.find (path); it != cache.end())
+        if (const auto it = cache.find (key); it != cache.end())
             return it->second;
     }
     std::shared_ptr<const NoiseSample> result;
-    auto key = path;
     std::ifstream in (path, std::ios::binary);
     if (! in)
     {
@@ -462,6 +460,28 @@ std::shared_ptr<const NoiseSample> loadNoise (std::string path)
             if (frames > 0)
                 result = s;
         }
+    }
+    // Morphine patches can request a noise source. On Android there may be no FL noise WAV to load, so
+    // provide deterministic original noise rather than leaving that generator silent.
+    if (! result)
+    {
+        auto s = std::make_shared<NoiseSample>();
+        constexpr std::size_t frames = 32768;
+        s->ch = 1;
+        s->len = (int) frames;
+        s->ls = 0;
+        s->le = (int) frames;
+        s->sr = 44100.0;
+        s->data[0].assign (frames + 4, 0.0f);
+        std::uint32_t rng = 0x6d2b79f5u;
+        for (std::size_t i = 0; i < frames; ++i)
+        {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            s->data[0][i] = (float) ((double) (std::int32_t) rng / 2147483648.0);
+        }
+        result = s;
     }
     const std::lock_guard<std::mutex> lock (mutex);
     return cache.emplace (key, result).first->second;
