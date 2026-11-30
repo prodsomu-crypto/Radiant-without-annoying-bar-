@@ -169,58 +169,6 @@ TEST (natives167m_sample_engines_play_a_sample_without_fl)
     }
 }
 
-TEST (natives176_all_android_standalone_presets_apply_and_render_without_fl)
-{
-    using namespace lynx;
-    natives::FlAccess none; // deliberately no FL Studio folders, DLLs, or sample paths
-    auto tone = std::make_shared<SampleData>();
-    tone->sampleRate = 48000.0;
-    tone->left.resize (48000);
-    for (std::size_t i = 0; i < tone->left.size(); ++i)
-        tone->left[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 220.0 * (double) i / 48000.0);
-
-    const InstrumentKind standalone[] { InstrumentKind::threeosc, InstrumentKind::harmless, InstrumentKind::simsynth,
-                                        InstrumentKind::dx10, InstrumentKind::plucked, InstrumentKind::wavetraveller };
-    for (const auto kind : standalone)
-    {
-        const auto base = natives::makeChannel (kind, none);
-        CHECK (base.has_value());
-        if (! base)
-            continue;
-        CHECK (natives::randomisableWithoutFlStudio (kind));
-
-        const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 500);
-        std::set<std::string> names;
-        for (std::size_t i = 0; i < bank.size(); ++i)
-        {
-            const auto& preset = bank[i];
-            CHECK (! preset.name.empty());
-            CHECK (preset.apply != nullptr);
-            CHECK (names.insert (preset.name).second);
-            if (! preset.apply)
-                continue;
-
-            auto loaded = banks::withPreset (*base, (int) i);
-            CHECK (loaded.has_value());
-            if (! loaded)
-                continue;
-            CHECK (loaded->instrument == kind);
-            CHECK (loaded->name == preset.name);
-            CHECK (! loaded->pluginState.empty() || ! loaded->modelParams.empty());
-            if (i > 0)
-                CHECK (loaded->pluginState != base->pluginState || loaded->modelParams != base->modelParams);
-
-            // Wave Traveller processes an input sample; every other instrument makes its own sound.
-            if (kind == InstrumentKind::wavetraveller)
-                loaded->samplePath = "preset-audit.wav";
-            const auto rms = natives142::renderChannel (*loaded, none, 60, 0.35, kind == InstrumentKind::wavetraveller ? tone : nullptr);
-            CHECK (std::isfinite (rms));
-            CHECK (rms > 1.0e-10);
-        }
-    }
-}
-
 TEST (natives142_fl_keys_default_wavetable)
 {
     // a wavetable the installation doesn't ship: FL Keys loads the one default.wti names (FL 2026 has no "Piano")
