@@ -168,6 +168,44 @@ std::vector<Preset> harmlessBank()
               { rel, 220 + 18 * i }, { detune, 4 + 7 * i }, { vib, 10 + 8 * i }, { res, 90 + 22 * i },
               { delType, 1 + (i % 3) }, { delVol, 120 + 22 * i }, { delFb, 180 + 18 * i }, { delTime, 48 + 12 * i }, { vol, 420 + 12 * i } }));
     }
+
+    // Standalone factory expansions: use the documented control ranges rather than extrapolating the
+    // earlier ten-patch formulas (which would push several controls out of range).
+    for (int i = 0; i < 100; ++i)
+    {
+        const float x = (float) i / 99.0f;
+        auto named = [i] (const char* family) {
+            return std::string ("Standalone ") + family + " " + (i < 9 ? "00" : i < 99 ? "0" : "") + std::to_string (i + 1);
+        };
+        auto name = named ("Sub Circuit");
+        b.push_back (make (name.c_str(), "Bass", { "factory", "standalone", "sub" },
+            { { sub1, 250 + 650 * x }, { freq, 1200 + 5600 * x }, { fEnv, 140 + 700 * x }, { fDec, 100 + 650 * x },
+              { res, 60 + 680 * x }, { grit, -180 + 520 * x }, { dec, 180 + 680 * x }, { rel, 70 + 420 * x },
+              { mono, 1 }, { porta, i % 4 == 0 ? 1.0f : 0.0f }, { portaTime, -300 + 700 * x }, { vol, 480 + 650 * x } }));
+        name = named ("Rubber Bass");
+        b.push_back (make (name.c_str(), "Bass", { "factory", "standalone", "pluck" },
+            { { colour, 1 + (i % 7) }, { freq, 1600 + 5200 * x }, { fEnv, 180 + 700 * x }, { fDec, 120 + 680 * x },
+              { res, 80 + 650 * x }, { pluck, 90 + 780 * x }, { dec, 120 + 800 * x }, { rel, 80 + 520 * x },
+              { detune, -400 + 800 * x }, { mono, 1 }, { vol, 480 + 650 * x } }));
+        name = named ("Neon Lead");
+        b.push_back (make (name.c_str(), "Lead", { "factory", "standalone", "unison" },
+            { { uniOrder, 2 + (i % 7) }, { uniPitch, 30 + 190 * x }, { uniPan, 10 + 108 * x }, { freq, 2400 + 5200 * x },
+              { res, 70 + 620 * x }, { vib, 20 + 620 * x }, { lfoSpeed, 250 + 6500 * x }, { rel, 120 + 600 * x },
+              { chType, (float) (i % 10) }, { chMix, 80 + 700 * x }, { vol, 420 + 850 * x } }));
+        name = named ("Slow Motion Pad");
+        b.push_back (make (name.c_str(), "Pad", { "factory", "standalone", "ambient" },
+            { { freq, 1300 + 6000 * x }, { fEnv, 120 + 650 * x }, { fAtt, 120 + 760 * x }, { fDec, 220 + 750 * x },
+              { rel, 360 + 620 * x }, { att, 280 + 650 * x }, { uniOrder, 2 + (i % 7) }, { uniPitch, 25 + 190 * x },
+              { phWidth, 100 + 700 * x }, { phSpeed, 250 + 6200 * x }, { revType, 2 + (i % 5) },
+              { revWet, 140 + 600 * x }, { vol, 420 + 700 * x } }));
+        name = named ("Glass Keys");
+        b.push_back (make (name.c_str(), "Keys", { "factory", "standalone", "bell" },
+            { { colour, 1 + (i % 7) }, { freq, 2200 + 5700 * x }, { pluck, 80 + 760 * x }, { dec, 180 + 760 * x },
+              { rel, 100 + 620 * x }, { detune, -300 + 600 * x }, { vib, 10 + 400 * x }, { res, 50 + 500 * x },
+              { delType, 1 + (i % 3) }, { delVol, 80 + 600 * x }, { delFb, 80 + 700 * x },
+              { delTime, 24 + 330 * x }, { vol, 400 + 780 * x } }));
+    }
+
     return b;
 }
 } // namespace lynx::banks
