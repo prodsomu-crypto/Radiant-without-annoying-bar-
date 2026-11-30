@@ -276,6 +276,11 @@ std::vector<Preset> sakuraBank()
         1, 4, 0.45f, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5f }, { "string", "physical" }));
     appendControlVariants (b, InstrumentKind::sakura, "Sakura String Texture", "Physical",
                            { "Str1 decay", "Str1 damp", "Str2 decay", "Str2 damp", "Saturation" }, 1, 0.22f, 0.72f);
+    appendControlVariants (b, InstrumentKind::sakura, "Factory Sakura Voice", "Strings",
+                           { "Pickup", "Tone", "Slap", "Fret", "Harmonic", "Damp", "Vel volume", "Vel damp",
+                             "Drive", "Presence", "Feedback", "EQ low", "EQ mid", "EQ high", "Effect", "FX par 1",
+                             "FX par 2", "Timing", "Latch", "Glissando" },
+                           1, 0.12f, 0.88f);
     return b;
 }
 
