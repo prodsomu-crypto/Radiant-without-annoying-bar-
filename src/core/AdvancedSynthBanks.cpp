@@ -10,7 +10,10 @@
 #include <vector>
 
 #include "core/FlKeys.h"
+#include "core/Harmor.h"
+#include "core/HarmorControls.h"
 #include "core/ModelParams.h"
+#include "core/SytrusEngine.h"
 
 namespace lynx::banks
 {
@@ -91,7 +94,7 @@ std::vector<Preset> parameterBank (InstrumentKind kind)
         return bank;
 
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 6; ++v)
+        for (int v = 0; v < 12; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "synth", lower (families[f].category) },
@@ -119,7 +122,7 @@ std::vector<Preset> flKeysBank()
 {
     std::vector<Preset> bank;
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 4; ++v)
+        for (int v = 0; v < 8; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "fl-keys", lower (families[f].category) },
@@ -142,6 +145,186 @@ std::vector<Preset> flKeysBank()
         }
     return bank;
 }
+
+
+int digitAfter (const std::string& text, const std::string& marker)
+{
+    const auto at = text.find (marker);
+    if (at == std::string::npos || at + marker.size() >= text.size())
+        return -1;
+    const auto ch = (unsigned char) text[at + marker.size()];
+    return std::isdigit (ch) ? (int) (ch - '0') : -1;
+}
+
+std::optional<float> sytrusTarget (const sytrus::Setting& p, int family, int variation)
+{
+    const auto n = lower (p.name);
+    const auto& f = families[family];
+    const float wiggle = ((variation % 7) - 3.0f) * 0.035f;
+
+    if (n == "master level") return 0.88f + wiggle * 0.35f;
+    if (n == "master lfo") return 0.5f + wiggle;
+    if (n == "master pitch") return 0.5f;
+    if (n == "vol attack") return std::clamp (f.attack * 0.75f + wiggle, 0.0f, 1.0f);
+    if (n == "vol decay") return std::clamp (f.decay + wiggle, 0.0f, 1.0f);
+    if (n == "vol sustain") return std::clamp (f.sustain + wiggle, 0.0f, 1.0f);
+    if (n == "vol release") return std::clamp (f.release + wiggle, 0.0f, 1.0f);
+    if (n == "flt attack") return std::clamp (f.attack * 0.55f + wiggle, 0.0f, 1.0f);
+    if (n == "flt decay") return std::clamp (f.decay * 0.85f + wiggle, 0.0f, 1.0f);
+    if (n == "flt sustain") return std::clamp (f.sustain * 0.8f + wiggle, 0.0f, 1.0f);
+    if (n == "flt release") return std::clamp (f.release + wiggle, 0.0f, 1.0f);
+    if (n == "unison") return std::clamp (0.24f + 0.075f * (float) family + 0.025f * (float) variation, 0.0f, 1.0f);
+    if (n == "uni pan") return std::clamp (0.45f + 0.055f * (float) (variation % 8), 0.0f, 1.0f);
+    if (n == "uni volume") return 0.78f + 0.025f * (float) (variation % 6);
+    if (n == "uni pitch") return 0.12f + 0.045f * (float) ((family + variation) % 8);
+    if (n == "uni sub") return family == 0 || family == 1 || family == 2 ? 0.5f : 0.12f;
+    if (n == "uni phase") return 0.2f + 0.07f * (float) ((family + variation) % 8);
+    if (n == "uni env var") return 0.12f + 0.08f * (float) ((family + variation) % 7);
+    if (n == "mod x" || n == "mod y") return 0.5f + wiggle;
+    if (n == "porta") return (family <= 2 || family == 3) && variation % 3 == 0 ? 1.0f : 0.0f;
+    if (n.find ("oversampling") != std::string::npos || n.find ("env accuracy") != std::string::npos)
+        return std::nullopt; // keep the user's live and export quality settings
+
+    // Route a small family-specific subset of FM and RM links. The rest of the loaded patch's matrix is preserved.
+    if (n.rfind ("fm op ", 0) == 0 || n.rfind ("rm op ", 0) == 0)
+    {
+        const int source = digitAfter (n, n.rfind ("fm op ", 0) == 0 ? "fm op " : "rm op ");
+        int destination = digitAfter (n, "to op ");
+        if (destination < 0)
+            destination = digitAfter (n, "to filter ");
+        if (source > 0 && destination > 0)
+        {
+            const int selector = (source * 7 + destination * 5 + family * 3 + variation) % 9;
+            if (source == destination || selector >= 3)
+                return std::nullopt;
+            const float magnitude = 0.25f + 0.055f * (float) ((family + variation) % 5);
+            const bool negative = (family + source + destination + variation) % 4 == 0;
+            return negative ? 0.5f - magnitude * 0.75f : 0.5f + magnitude;
+        }
+    }
+
+    if (n.find (" out") != std::string::npos)
+    {
+        const int op = digitAfter (n, "op ");
+        if (op > 0)
+            return ((op + family + variation) % 4 == 0) ? 0.55f : 0.83f;
+    }
+    if (n.find (" fx") != std::string::npos)
+        return 0.18f + 0.055f * (float) ((family + variation) % 8);
+    if (n.find (" pan") != std::string::npos)
+        return std::clamp (0.5f + wiggle * 1.5f, 0.15f, 0.85f);
+    return std::nullopt;
+}
+
+std::optional<float> harmorTarget (const harmorui::Control& p, int family, int variation)
+{
+    const auto n = lower (p.name);
+    const auto& f = families[family];
+    const float wobble = ((variation % 7) - 3.0f) * 0.035f;
+
+    if (n.find ("phase start") != std::string::npos) return 0.08f + 0.035f * (float) (variation % 6);
+    if (n.find ("phase randomness") != std::string::npos) return family == 4 || family == 6 ? 0.38f : 0.08f;
+    if (n.find ("timbre mix") != std::string::npos) return std::clamp (0.35f + 0.045f * (float) ((family + variation) % 7), 0.0f, 1.0f);
+    if (n.find ("sub level") != std::string::npos) return family <= 2 ? 0.48f + wobble : 0.16f;
+    if (n.find ("low harmonics protection") != std::string::npos) return 0.55f;
+    if (n.find ("clip threshold") != std::string::npos) return 0.88f;
+    if (n.find ("fx send") != std::string::npos) return family == 5 || family == 6 || family == 7 ? 0.42f : 0.12f;
+    if (n.find ("volume envelope amount") != std::string::npos) return 0.78f;
+    if (n.find ("volume") != std::string::npos) return std::clamp (0.78f + wobble, 0.55f, 0.95f);
+    if (n.find ("auto gain") != std::string::npos) return 0.86f;
+    if (n.find ("tremolo depth") != std::string::npos) return family == 5 || family == 6 ? 0.22f + wobble : 0.04f;
+    if (n.find ("tremolo stereo gap") != std::string::npos) return 0.38f + 0.05f * (float) (variation % 7);
+    if (n.find ("blur mix") != std::string::npos) return family == 5 || family == 6 ? 0.42f + wobble : 0.08f;
+    if (n.find ("time blur attack") != std::string::npos) return f.attack * 0.8f + 0.04f;
+    if (n.find ("time blur decay") != std::string::npos) return f.release + 0.12f;
+    if (n.find ("harmonic blur") != std::string::npos) return family == 6 ? 0.45f : 0.12f;
+    if (n.find ("prism amount") != std::string::npos) return family == 4 || family == 6 ? 0.35f + wobble : 0.08f;
+    if (n.find ("harmonizer amount") != std::string::npos) return family == 4 || family == 7 ? 0.28f : 0.04f;
+    if (n.find ("harmonizer width") != std::string::npos) return 0.45f + 0.05f * (float) (variation % 6);
+    if (n.find ("harmonizer strength") != std::string::npos) return 0.5f;
+    if (n.find ("unison order") != std::string::npos) return 0.35f + 0.075f * (float) (variation % 6);
+    if (n.find ("unison type") != std::string::npos) return (float) ((family + variation) % 5) / 4.0f;
+    if (n.find ("unison alternate phase") != std::string::npos) return variation % 2 == 0 ? 1.0f : 0.0f;
+    if (n.find ("unison panning") != std::string::npos) return 0.48f + 0.055f * (float) (variation % 7);
+    if (n.find ("unison pitch") != std::string::npos) return 0.18f + 0.05f * (float) (variation % 7);
+    if (n.find ("vibrato depth") != std::string::npos) return family == 3 || family == 5 ? 0.12f : 0.025f;
+    if (n.find ("vibrato speed") != std::string::npos) return 0.45f + wobble;
+    if (n.find ("frequency") != std::string::npos) return std::clamp (f.cutoff + wobble, 0.05f, 0.95f);
+    if (n.find ("resonance") != std::string::npos) return std::clamp (f.resonance + wobble, 0.02f, 0.85f);
+    if (n.find ("filter") != std::string::npos && n.find ("width") != std::string::npos) return 0.5f + wobble;
+    if (n.find ("filter") != std::string::npos && n.find ("envelope amount") != std::string::npos) return 0.5f + wobble;
+    if (n.find ("pluck time") != std::string::npos) return family == 7 ? 0.72f : 0.22f;
+    if (n.find ("phaser mix") != std::string::npos) return family == 6 || family == 7 ? 0.3f : 0.08f;
+    if (n.find ("phaser speed") != std::string::npos) return 0.15f + 0.08f * (float) (variation % 7);
+    if (n.find ("part a / b mix") != std::string::npos) return 0.5f + wobble;
+    if (n.find ("mod x") != std::string::npos || n.find ("mod y") != std::string::npos || n.find ("mod z") != std::string::npos)
+        return 0.5f + wobble;
+    if (n.find ("portamento") != std::string::npos) return family <= 2 && variation % 3 == 0 ? 1.0f : 0.0f;
+    if (n.find ("legato") != std::string::npos) return family == 3 && variation % 2 == 0 ? 1.0f : 0.0f;
+    if (n.find ("global pitch") != std::string::npos) return 0.5f;
+    if (n.find ("delay on") != std::string::npos || n.find ("reverb on") != std::string::npos)
+        return family == 5 || family == 6 || family == 7 ? 1.0f : 0.0f;
+    if (n.find ("delay feedback") != std::string::npos) return 0.24f + 0.07f * (float) (variation % 6);
+    if (n.find ("delay volume") != std::string::npos || n.find ("reverb wet") != std::string::npos)
+        return family == 5 || family == 6 || family == 7 ? 0.36f + wobble : 0.08f;
+    return std::nullopt;
+}
+
+std::vector<Preset> sytrusBank()
+{
+    std::vector<Preset> bank;
+    for (int f = 0; f < (int) std::size (families); ++f)
+        for (int v = 0; v < 10; ++v)
+        {
+            const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
+            bank.push_back ({ name, families[f].category, { "factory", "lynx", "sytrus", lower (families[f].category) },
+                              [f, v] (ChannelDef& channel) {
+                                  if (channel.instrument != InstrumentKind::sytrus || ! sytrus::stateUsable (channel.pluginState))
+                                      return;
+                                  const auto& settings = sytrus::settings();
+                                  for (int i = 0; i < (int) settings.size(); ++i)
+                                      if (const auto value = sytrusTarget (settings[(std::size_t) i], f, v))
+                                      {
+                                          const auto raw = (int) std::lround ((float) settings[(std::size_t) i].low
+                                                       + *value * (float) (settings[(std::size_t) i].high - settings[(std::size_t) i].low));
+                                          sytrus::setSetting (channel.pluginState, i, raw);
+                                      }
+                              } });
+        }
+    return bank;
+}
+
+std::vector<Preset> harmorBank()
+{
+    std::vector<Preset> bank;
+    for (int f = 0; f < (int) std::size (families); ++f)
+        for (int v = 0; v < 10; ++v)
+        {
+            const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
+            bank.push_back ({ name, families[f].category, { "factory", "lynx", "harmor", lower (families[f].category) },
+                              [f, v] (ChannelDef& channel) {
+                                  if (channel.instrument != InstrumentKind::harmor)
+                                      return;
+                                  if (const auto upgraded = harmorUpgradeState (channel.pluginState))
+                                      channel.pluginState = *upgraded;
+                                  if (! harmorStateUsable (channel.pluginState))
+                                      return;
+                                  for (const auto& control : harmorui::controls())
+                                      if (const auto target = harmorTarget (control, f, v))
+                                      {
+                                          const auto shown = (std::int32_t) std::lround ((float) control.low
+                                                           + *target * (float) (control.high - control.low));
+                                          const auto raw = control.invert ? control.low + control.high - shown : shown;
+                                          const auto at = harmorParamOffset (channel.pluginState, control.part, control.index);
+                                          if (at < 0 || (std::size_t) at + 4 > channel.pluginState.size())
+                                              continue;
+                                          const std::int32_t value = raw;
+                                          std::memcpy (channel.pluginState.data() + at, &value, 4);
+                                      }
+                              } });
+        }
+    return bank;
+}
 } // namespace
 
 
@@ -160,7 +343,7 @@ std::vector<Preset> booBassBank()
         { "Cut Through Mix", "Bass", 0.56f, 0.76f, 0.82f }
     };
     for (int f = 0; f < (int) std::size (tones); ++f)
-        for (int v = 0; v < 6; ++v)
+        for (int v = 0; v < 8; ++v)
         {
             const auto name = std::string (tones[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, tones[f].category, { "factory", "lynx", "boobass", "bass" },

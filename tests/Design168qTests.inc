@@ -9,6 +9,7 @@
 #include "core/Granulizer.h"
 #include "core/Kepler.h"
 #include "core/LynxBanks.h"
+#include "core/NativeEngines.h"
 #include "core/ModelParams.h"
 #include "core/PluginLayout.h"
 #include "core/Sawer.h"
@@ -48,18 +49,50 @@ TEST (advanced_non_drum_instrument_banks_are_populated)
     const InstrumentKind kinds[] = {
         InstrumentKind::gms, InstrumentKind::morphine, InstrumentKind::ogun,
         InstrumentKind::kepler, InstrumentKind::keplerExo, InstrumentKind::transistorbass,
-        InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::slayer, InstrumentKind::flkeys, InstrumentKind::boobass
+        InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::slayer, InstrumentKind::flkeys, InstrumentKind::boobass,
+        InstrumentKind::sytrus, InstrumentKind::harmor
     };
     for (const auto kind : kinds)
     {
         const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 32);
+        CHECK (bank.size() >= 64);
         std::set<std::string> names;
         for (const auto& preset : bank)
             CHECK (names.insert (preset.name).second);
     }
 }
  
+
+TEST (sytrus_harmor_factory_variations_keep_the_loaded_state_valid)
+{
+    using namespace lynx;
+    if (realFlpDir.empty())
+        return; // These two banks intentionally require the FL factory state as their sound source.
+    const auto access = natives142::flAccess();
+
+    if (auto base = natives::makeChannel (InstrumentKind::sytrus, access))
+    {
+        CHECK (sytrus::stateUsable (base->pluginState));
+        for (const auto& preset : banks::bankOf (InstrumentKind::sytrus))
+        {
+            auto channel = *base;
+            preset.apply (channel);
+            CHECK (sytrus::stateUsable (channel.pluginState));
+        }
+    }
+
+    if (auto base = natives::makeChannel (InstrumentKind::harmor, access))
+    {
+        CHECK (harmorStateUsable (base->pluginState));
+        for (const auto& preset : banks::bankOf (InstrumentKind::harmor))
+        {
+            auto channel = *base;
+            preset.apply (channel);
+            CHECK (harmorStateUsable (channel.pluginState));
+        }
+    }
+}
+
 TEST (factory_non_drum_synth_banks_have_loadable_states)
 {
     using namespace lynx;
