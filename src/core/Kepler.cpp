@@ -616,14 +616,14 @@ std::shared_ptr<const Tables> loadTables (const std::string& path)
         in.open (local, std::ios::binary);
     }
     if (! in)
-        return cache[path] = standaloneTables();
+        return (cache[path] = standaloneTables()).lock();
     const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
     if (b.size() < 0x1000)
-        return cache[path] = standaloneTables();
+        return (cache[path] = standaloneTables()).lock();
     const auto hash = peImageSha256Hex (b); // (a re-signed copy of the same build is the same image, round 169g)
     const bool exo = hash == exoEngineSha256;
     if (! exo && hash != engineSha256)
-        return cache[path] = standaloneTables();
+        return (cache[path] = standaloneTables()).lock();
     auto rd = [&] (std::size_t off, auto& v) { if (off + sizeof (v) <= b.size()) std::memcpy (&v, b.data() + off, sizeof (v)); };
     std::uint32_t pe = 0;
     rd (0x3c, pe);
@@ -652,7 +652,7 @@ std::shared_ptr<const Tables> loadTables (const std::string& path)
     // LFO shape: 2 170 int16, centred on (min + max)/2 and scaled by 1/((max − min)/2) in float (§2.1)
     const auto lo = offset (0x252ED0);
     if (lo + 2 * lfoPoints > b.size())
-        return cache[path] = standaloneTables();
+        return (cache[path] = standaloneTables()).lock();
     std::array<std::int16_t, lfoPoints> raw {};
     std::memcpy (raw.data(), b.data() + lo, sizeof (raw));
     const auto mn = (float) *std::min_element (raw.begin(), raw.end()), mx = (float) *std::max_element (raw.begin(), raw.end());
@@ -663,7 +663,7 @@ std::shared_ptr<const Tables> loadTables (const std::string& path)
     // noise oscillator: 683 269 int16 (§2.2)
     const auto no = offset (0x105CC0);
     if (no + 2 * (std::size_t) noisePoints > b.size())
-        return cache[path] = standaloneTables();
+        return (cache[path] = standaloneTables()).lock();
     t->noise.resize ((std::size_t) noisePoints);
     std::memcpy (t->noise.data(), b.data() + no, 2 * (std::size_t) noisePoints);
     // the library's 2^(j/64) tables (§1 of REA_rodada165g-kepler): powf's rounded values, pow's 24-bit heads and tails
@@ -671,7 +671,7 @@ std::shared_ptr<const Tables> loadTables (const std::string& path)
     {
         const auto fo = offset (exo ? 0xF1A20 : 0xF19B0), ho = offset (exo ? 0xF1C20 : 0xF1BB0), to = offset (exo ? 0xF1E20 : 0xF1DB0);
         if (fo + 512 > b.size() || ho + 512 > b.size() || to + 512 > b.size())
-            return cache[path] = standaloneTables();
+            return (cache[path] = standaloneTables()).lock();
         static CrtExp crt;
         std::memcpy (crt.full.data(), b.data() + fo, 512);
         std::memcpy (crt.head.data(), b.data() + ho, 512);
