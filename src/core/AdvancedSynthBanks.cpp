@@ -272,6 +272,8 @@ std::optional<float> harmorTarget (const harmorui::Control& p, int family, int v
     return std::nullopt;
 }
 
+} // namespace
+
 std::vector<Preset> sytrusBank()
 {
     std::vector<Preset> bank;
@@ -327,7 +329,6 @@ std::vector<Preset> harmorBank()
         }
     return bank;
 }
-} // namespace
 
 
 std::vector<Preset> booBassBank()
