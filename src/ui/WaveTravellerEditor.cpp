@@ -590,7 +590,7 @@ private:
                 const auto y = i == 0 || i == count - 1 ? (volume ? 1.0f : (i == 0 ? 0.0f : 1.0f))
                                                        : random.nextFloat();
                 auto point = wavetrav::newPoint (x, y);
-                point.type = segmentTypes[random.nextInt ((int) std::size (segmentTypes))].type;
+                point.type = segmentTypes[random.nextInt ((int) (sizeof (segmentTypes) / sizeof (segmentTypes[0])))].type;
                 point.tension = 0.1f + random.nextFloat() * 0.8f;
                 next.push_back (std::move (point));
             }
