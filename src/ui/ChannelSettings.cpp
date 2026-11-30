@@ -1104,6 +1104,20 @@ public:
         else
             for (const auto& [index, name] : drumpadKnobs)
                 add (index, name);
+
+        // A native randomiser is offered only when this engine is explicitly marked as FL-independent and its
+        // saved state can be edited through the parameter table (or the dedicated 3x Osc controls).
+        if (natives::randomisableWithoutFlStudio (def.instrument)
+            && (modelTable != nullptr || threeOsc) && ! knobs.empty() && ! engineFilesMissing)
+        {
+            randomiseButton.setButtonText (tr ("Randomise"));
+            randomiseButton.setTooltip (tr ("Generate a fresh sound from this instrument's parameters"));
+            randomiseButton.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent);
+            randomiseButton.setWantsKeyboardFocus (false);
+            randomiseButton.onClick = [this] { randomiseParameters(); };
+            addAndMakeVisible (randomiseButton);
+        }
+
         const auto rows = ((int) knobs.size() + 6) / 7; // the grid of resized()
         setSize (720, std::max (dx10 || threeOsc ? 500 : 384, 46 + rows * 110 + 8 + (granulizerModes ? 64 : 0)));
 
@@ -1220,6 +1234,53 @@ public:
             return;
         ref.edit (engine, [next = std::move (next)] (ChannelDef& d) { d.pluginState = next; }, false);
         syncKnobs (true);
+        repaint();
+    }
+
+    // One atomic, undoable randomisation step. Model-table instruments are written directly through their
+    // validated parameter descriptors; 3x Osc reuses its existing slider callbacks for its versioned state.
+    void randomiseParameters()
+    {
+        if (! randomiseButton.isVisible() || ! natives::randomisableWithoutFlStudio (instrumentKind)
+            || channelNow() == nullptr)
+            return;
+
+        auto& random = juce::Random::getSystemRandom();
+        if (modelTable != nullptr)
+        {
+            ref.edit (engine, [this, &random] (ChannelDef& channelDef) {
+                for (const auto& parameter : *modelTable->params)
+                {
+                    const juce::String name = juce::String::fromUTF8 (parameter.name.c_str());
+                    // Keep the instrument's output at a useful level, and avoid Harmless' FL-file-backed compressor
+                    // preset selector. The remaining parameters use the engine's declared safe raw ranges.
+                    if (name == "Master volume" || name == "Master vol" || name == "Volume"
+                        || name == "Output" || name == "Compression type" || parameter.high <= parameter.low)
+                        continue;
+
+                    auto value = parameter.low + (float) random.nextDouble() * (parameter.high - parameter.low);
+                    if (parameter.stepped)
+                        value = std::round (value);
+                    modelparams::setRawValue (channelDef, parameter.index, value);
+                }
+            });
+            syncKnobs (true);
+        }
+        else if (threeOsc)
+        {
+            for (auto& knob : knobs)
+            {
+                const auto low = knob->getMinimum(), high = knob->getMaximum(), interval = knob->getInterval();
+                if (high <= low)
+                    continue;
+                auto value = low + random.nextDouble() * (high - low);
+                if (interval > 0.0)
+                    value = low + std::round ((value - low) / interval) * interval;
+                knob->setValue (juce::jlimit (low, high, value), juce::sendNotificationSync);
+            }
+        }
+
+        updateConditional();
         repaint();
     }
 
@@ -2221,7 +2282,11 @@ public:
     // little on a designed page, instead of cut with "…" in a narrow window); clear of the sample button
     juce::Rectangle<int> descriptionArea() const
     {
-        const auto right = sampleButton.isVisible() ? getWidth() - 136 : getWidth() - 10;
+        auto right = getWidth() - 10;
+        if (sampleButton.isVisible())
+            right = juce::jmin (right, getWidth() - 136);
+        if (randomiseButton.isVisible())
+            right = juce::jmin (right, getWidth() - 108);
         return { 10, layout != nullptr ? 6 : 2, juce::jmax (40, right - 10), layout != nullptr ? 20 : 30 }; // (the knob grid's captions start at y 32)
     }
 
@@ -2229,6 +2294,8 @@ public:
     {
         if (sampleButton.isVisible())
             sampleButton.setBounds (getWidth() - 128, 4, 120, 24);
+        if (randomiseButton.isVisible())
+            randomiseButton.setBounds (getWidth() - 100, 4, 92, 24);
         if (layout != nullptr)
         {
             resizeLayout();
@@ -2240,6 +2307,8 @@ public:
             }
             if (sampleButton.isVisible())
                 sampleButton.toFront (false);
+            if (randomiseButton.isVisible())
+                randomiseButton.toFront (false);
             return;
         }
         constexpr int columns = 7, w = 96, h = 92;
@@ -2682,6 +2751,7 @@ private:
     int page = 0; // the layout's page shown (pageTabs items switch it; round 168n)
     const plugui::LayoutItem* xyItem = nullptr; // the pad being dragged
     juce::TextButton sampleButton; // (a Granulizer node: round 165c)
+    juce::TextButton randomiseButton;
     std::unique_ptr<juce::FileChooser> chooser;
 };
 
