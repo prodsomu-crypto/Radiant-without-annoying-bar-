@@ -1268,16 +1268,18 @@ public:
         }
         else if (threeOsc)
         {
-            for (auto& knob : knobs)
-            {
-                const auto low = knob->getMinimum(), high = knob->getMaximum(), interval = knob->getInterval();
-                if (high <= low)
-                    continue;
-                auto value = low + random.nextDouble() * (high - low);
-                if (interval > 0.0)
-                    value = low + std::round ((value - low) / interval) * interval;
-                knob->setValue (juce::jlimit (low, high, value), juce::sendNotificationSync);
-            }
+            ref.edit (engine, [&random] (ChannelDef& channelDef) {
+                for (int i = 0; i < threeOscParamCount(); ++i)
+                {
+                    const auto [low, high] = threeOscParamRange (i);
+                    const auto value = low + random.nextInt (high - low + 1);
+                    threeOscSetParam (channelDef.pluginState, i, value);
+                }
+            });
+            if (const auto* updated = channelNow())
+                for (int i = 0; i < threeOscParamCount() && i < (int) knobs.size(); ++i)
+                    if (const auto value = threeOscParam (updated->pluginState, i))
+                        knobs[(std::size_t) i]->setValue ((double) *value, juce::dontSendNotification);
         }
 
         updateConditional();
