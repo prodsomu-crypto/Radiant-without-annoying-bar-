@@ -114,8 +114,8 @@ TEST (native_randomise_support_covers_all_fl_independent_instruments)
     CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::dx10));
     CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::plucked));
     CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::wavetraveller));
-    CHECK_FALSE (natives::randomisableWithoutFlStudio (InstrumentKind::gms));
-    CHECK_FALSE (natives::randomisableWithoutFlStudio (InstrumentKind::sytrus));
+    CHECK (! natives::randomisableWithoutFlStudio (InstrumentKind::gms));
+    CHECK (! natives::randomisableWithoutFlStudio (InstrumentKind::sytrus));
 }
 
 TEST (sytrus_harmor_factory_variations_keep_the_loaded_state_valid)
