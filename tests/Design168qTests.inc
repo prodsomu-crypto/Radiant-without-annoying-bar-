@@ -48,7 +48,7 @@ TEST (advanced_non_drum_instrument_banks_are_populated)
     const InstrumentKind kinds[] = {
         InstrumentKind::gms, InstrumentKind::morphine, InstrumentKind::ogun,
         InstrumentKind::kepler, InstrumentKind::keplerExo, InstrumentKind::transistorbass,
-        InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::slayer, InstrumentKind::flkeys
+        InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::slayer, InstrumentKind::flkeys, InstrumentKind::boobass
     };
     for (const auto kind : kinds)
     {

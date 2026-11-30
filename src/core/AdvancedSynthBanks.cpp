@@ -1,6 +1,8 @@
 #include "core/LynxBanks.h"
 
 #include <algorithm>
+#include <cctype>
+#include <iterator>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -141,6 +143,41 @@ std::vector<Preset> flKeysBank()
     return bank;
 }
 } // namespace
+
+
+std::vector<Preset> booBassBank()
+{
+    std::vector<Preset> bank;
+    struct Tone { const char* name; const char* category; float bass, mid, treble; };
+    static constexpr Tone tones[] {
+        { "Round Sub", "Bass", 0.95f, 0.18f, 0.08f },
+        { "Warm Finger Bass", "Bass", 0.78f, 0.48f, 0.22f },
+        { "Deep Smooth Bass", "Bass", 0.88f, 0.26f, 0.12f },
+        { "Midrange Growl", "Bass", 0.62f, 0.86f, 0.24f },
+        { "Bright Pick Bass", "Bass", 0.58f, 0.62f, 0.88f },
+        { "Vintage Flat", "Bass", 0.52f, 0.52f, 0.52f },
+        { "Soft Mellow", "Bass", 0.72f, 0.34f, 0.18f },
+        { "Cut Through Mix", "Bass", 0.56f, 0.76f, 0.82f }
+    };
+    for (int f = 0; f < (int) std::size (tones); ++f)
+        for (int v = 0; v < 6; ++v)
+        {
+            const auto name = std::string (tones[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
+            bank.push_back ({ name, tones[f].category, { "factory", "lynx", "boobass", "bass" },
+                              [f, v] (ChannelDef& channel) {
+                                  if (channel.instrument != InstrumentKind::boobass || channel.samplePath.empty())
+                                      return;
+                                  const auto& t = tones[f];
+                                  const float n = ((v % 6) - 2.5f) * 0.035f;
+                                  channel.modelParams = {
+                                      std::clamp (t.bass + n, 0.0f, 1.0f) * 65535.0f,
+                                      std::clamp (t.mid - n * 0.5f, 0.0f, 1.0f) * 65535.0f,
+                                      std::clamp (t.treble + n * 0.7f, 0.0f, 1.0f) * 65535.0f
+                                  };
+                              } });
+        }
+    return bank;
+}
 
 std::vector<Preset> gmsBank() { return parameterBank (InstrumentKind::gms); }
 std::vector<Preset> morphineBank() { return parameterBank (InstrumentKind::morphine); }
