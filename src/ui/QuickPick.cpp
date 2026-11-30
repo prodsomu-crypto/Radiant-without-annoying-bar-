@@ -80,6 +80,10 @@ std::vector<GeneratorEntry> generatorEntries (AudioEngine& engine, bool withUnav
     const auto& fl = flStudioAccess();
     for (const auto& e : natives::instrumentEngines())
     {
+        // These engines are intentionally hidden from the add-instrument list.
+        // Their implementation remains available for loading older projects.
+        if (e.kind == InstrumentKind::sytrus || e.kind == InstrumentKind::sawer || e.kind == InstrumentKind::minisynth)
+            continue;
         const auto available = natives::available (e, fl);
         if (available || withUnavailable)
         {
