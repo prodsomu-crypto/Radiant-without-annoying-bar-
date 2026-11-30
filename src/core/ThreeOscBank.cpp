@@ -74,7 +74,7 @@ std::vector<Preset> threeOscBank()
     for (std::size_t f = 0; f < std::size (families); ++f)
     {
         const auto& family = families[f];
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 50; ++i)
         {
             OscParams p {};
             p[0] = (i % 5 - 2) * 9;
