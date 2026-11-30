@@ -53,14 +53,14 @@ Preset snapshotPreset (const std::string& name, const std::string& category, Cha
 
 void appendControlVariants (std::vector<Preset>& bank, InstrumentKind kind, const char* prefix, const char* category,
                             const std::vector<const char*>& controls, int baseIndex = 0,
-                            float minNormal = 0.14f, float maxNormal = 0.86f)
+                            float minNormal = 0.14f, float maxNormal = 0.86f, int variantCount = 50)
 {
     if (bank.empty() || controls.empty() || baseIndex < 0 || baseIndex >= (int) bank.size())
         return;
     ChannelDef base;
     base.instrument = kind;
     bank[(std::size_t) baseIndex].apply (base);
-    for (int i = 0; i < 50; ++i)
+    for (int i = 0; i < variantCount; ++i)
     {
         ChannelDef variant = base;
         for (std::size_t j = 0; j < controls.size(); ++j)
@@ -68,7 +68,9 @@ void appendControlVariants (std::vector<Preset>& bank, InstrumentKind kind, cons
             const auto* control = drumcontrols::find (kind, controls[j]);
             if (control == nullptr)
                 continue;
-            const float cycle = (float) ((i * (7 + (int) j * 2) + (int) j * 11) % 50) / 49.0f;
+            const float cycle = variantCount == 50
+                                      ? (float) ((i * (7 + (int) j * 2) + (int) j * 11) % 50) / 49.0f
+                                      : std::fmod ((float) i / (float) (variantCount - 1) + 0.071f * (float) j, 1.0f);
             const float wave = 0.5f + 0.5f * std::sin (6.283185307f * (cycle + 0.07f * (float) j));
             const float normal = minNormal + (maxNormal - minNormal) * wave;
             const float value = control->low + (control->high - control->low) * normal;
@@ -129,7 +131,7 @@ std::vector<Preset> pluckedBank()
     b.push_back (make ("plucked", "Pluck", "Staccato", { 90, 80, 1, 1, 1 }, { "string", "pluck" }));
     b.push_back (make ("plucked", "Pluck", "Lute", { 170, 55, 1, 0, 0 }, { "string", "pluck" }));
     b.push_back (make ("plucked", "FX", "Noise Burst", { 30, 128, 0, 1, 1 }, { "string", "pluck" }));
-    appendControlVariants (b, InstrumentKind::plucked, "Plucked Colour", "Pluck", { "Decay", "Color", "Normalize", "Gate", "Widen" });
+    appendControlVariants (b, InstrumentKind::plucked, "Plucked Colour", "Pluck", { "Decay", "Color", "Normalize", "Gate", "Widen" }, 0, 0.14f, 0.86f, 488);
     return b;
 }
 
