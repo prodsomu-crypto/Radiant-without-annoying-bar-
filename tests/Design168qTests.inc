@@ -12,6 +12,8 @@
 #include "core/PluginLayout.h"
 #include "core/Sawer.h"
 #include "core/TransistorBass.h"
+#include "core/ThreeOsc.h"
+#include "core/WaveTraveller.h"
 
 namespace lynx::banks
 {
@@ -26,7 +28,7 @@ TEST (factory_instrument_banks_have_50_plus_new_presets)
         InstrumentKind::toxic, InstrumentKind::poizone, InstrumentKind::fruitkick, InstrumentKind::plucked,
         InstrumentKind::drumpad, InstrumentKind::sakura, InstrumentKind::drumaxx, InstrumentKind::drumsynth,
         InstrumentKind::harmless, InstrumentKind::dx10, InstrumentKind::simsynth, InstrumentKind::beepmap,
-        InstrumentKind::granulizer
+        InstrumentKind::granulizer, InstrumentKind::threeosc, InstrumentKind::wavetraveller
     };
     for (const auto kind : kinds)
     {
@@ -35,6 +37,33 @@ TEST (factory_instrument_banks_have_50_plus_new_presets)
         std::set<std::string> names;
         for (const auto& preset : bank)
             CHECK (names.insert (preset.name).second);
+    }
+}
+
+
+TEST (factory_non_drum_synth_banks_have_loadable_states)
+{
+    using namespace lynx;
+    const auto& oscillators = banks::bankOf (InstrumentKind::threeosc);
+    CHECK (oscillators.size() >= 100);
+    for (const auto& preset : oscillators)
+    {
+        ChannelDef channel;
+        channel.instrument = InstrumentKind::threeosc;
+        preset.apply (channel);
+        CHECK (threeOscStateUsable (channel.pluginState));
+    }
+
+    const auto& traveller = banks::bankOf (InstrumentKind::wavetraveller);
+    CHECK (traveller.size() >= 80);
+    for (const auto& preset : traveller)
+    {
+        ChannelDef channel;
+        channel.instrument = InstrumentKind::wavetraveller;
+        preset.apply (channel);
+        wavetrav::State state;
+        CHECK (wavetrav::parseState (channel.pluginState, state));
+        CHECK (! state.patches[0].wave.empty() && ! state.patches[119].vol.empty());
     }
 }
 
