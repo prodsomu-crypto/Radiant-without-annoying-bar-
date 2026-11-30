@@ -146,42 +146,6 @@ std::vector<Preset> dx10Bank()
         d.m1vel = 0.3f, d.vib = 0.6f, d.lfo = 0.75f;
         b.push_back (make ("Laser Drop", "FX", { "fx", "metallic" }, d));
     }
-    for (int i = 0; i < 10; ++i)
-    {
-        const float x = (float) i / 9.0f;
-        Dx d;
-        d.octave = -1, d.dec = 0.45f + 0.035f * (float) i, d.rel = 0.12f + 0.025f * (float) i;
-        d.m1coarse = coarseFor (1 + (i % 5)), d.m1fine = (i % 2) ? third : 0.04f, d.m1init = 0.42f + 0.035f * x;
-        d.m1time = 0.35f + 0.035f * x, d.m1sus = 0.08f + 0.018f * (float) i, d.m1vel = 0.45f;
-        d.m2coarse = coarseFor (2 + (i % 7)), d.m2init = 0.12f + 0.018f * (float) i, d.m2time = 0.3f + 0.03f * x, d.m2sus = 0.0f;
-        d.wave = 0.08f * (float) (i % 5);
-        b.push_back (make ((std::string ("Factory FM Sub ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "fm", "bass" }, d));
-        d = Dx {};
-        d.dec = 0.55f + 0.04f * (float) i, d.rel = 0.25f + 0.025f * (float) i;
-        d.m1coarse = coarseFor (1 + (i % 6)), d.m1init = 0.35f + 0.035f * x, d.m1time = 0.28f + 0.04f * x;
-        d.m1sus = 0.22f + 0.025f * x, d.m2coarse = coarseFor (3 + (i % 9)), d.m2init = 0.12f, d.m2time = 0.45f;
-        d.vib = 0.08f + 0.035f * (float) i, d.lfo = 0.38f + 0.035f * x;
-        b.push_back (make ((std::string ("Factory FM Lead ") + std::to_string (i + 1)).c_str(), "Lead", { "factory", "fm", "lead" }, d));
-        d = Dx {};
-        d.att = 0.35f + 0.045f * (float) i, d.dec = 1.0f, d.rel = 0.55f + 0.04f * x;
-        d.m1coarse = coarseFor (2 + (i % 7)), d.m1fine = (i % 3 == 0) ? half : 0.0f, d.m1init = 0.08f + 0.025f * x;
-        d.m1time = 0.7f + 0.025f * x, d.m1sus = 0.15f + 0.025f * x;
-        d.m2coarse = coarseFor (1 + (i % 5)), d.m2init = 0.05f, d.m2time = 0.7f, d.m2sus = 0.08f;
-        d.vib = 0.05f + 0.02f * (float) i, d.thru = 0.1f + 0.025f * x, d.lfo = 0.25f + 0.04f * x;
-        b.push_back (make ((std::string ("Factory FM Cloud ") + std::to_string (i + 1)).c_str(), "Pad", { "factory", "fm", "pad" }, d));
-        d = Dx {};
-        d.dec = 0.4f + 0.035f * (float) i, d.rel = 0.25f + 0.03f * x;
-        d.m1coarse = coarseFor (3 + (i % 8)), d.m1fine = (i % 2) ? twoThirds : third;
-        d.m1init = 0.48f + 0.025f * x, d.m1time = 0.25f + 0.035f * x, d.m1sus = 0.0f;
-        d.m2coarse = coarseFor (1 + (i % 4)), d.m2init = 0.12f, d.m2time = 0.32f;
-        b.push_back (make ((std::string ("Factory Tine Pluck ") + std::to_string (i + 1)).c_str(), "Pluck", { "factory", "fm", "pluck" }, d));
-        d = Dx {};
-        d.att = 0.05f + 0.025f * x, d.dec = 1.0f, d.rel = 0.5f + 0.035f * x;
-        d.m1coarse = coarseFor (1 + (i % 4)), d.m1init = 0.1f + 0.02f * x, d.m1time = 0.35f + 0.02f * x, d.m1sus = 0.18f;
-        d.m2coarse = coarseFor (5 + (i % 9)), d.m2init = 0.15f, d.m2time = 0.4f;
-        d.wave = 0.15f + 0.05f * x, d.vib = 0.12f + 0.03f * x, d.thru = 0.25f;
-        b.push_back (make ((std::string ("Factory Metallic FX ") + std::to_string (i + 1)).c_str(), "FX", { "factory", "fm", "texture" }, d));
-    }
     return b;
 }
 } // namespace lynx::banks

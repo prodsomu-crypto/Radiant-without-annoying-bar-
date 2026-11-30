@@ -1299,8 +1299,12 @@ void MainComponent::setAndroidCompactMode (bool compact)
     {
         androidWideLayout = workspace.getLayoutText();
         androidCompact = true;
-        workspace.setMobileMode (true);
-        workspace.showOnlyPanel ((Panel) androidPanel);
+
+        // Keep the phone-sized toolbar/layout compact, but do not turn the workspace into
+        // a single-panel app. Android phones can use the same overlapping, movable panels
+        // as tablets; selecting another panel should bring it forward, not hide the others.
+        workspace.setMobileMode (false);
+        workspace.show ((Panel) androidPanel);
         androidPanelApplied = true;
         return;
     }
@@ -1322,10 +1326,7 @@ void MainComponent::setAndroidPanel (int panel)
 
     androidPanel = nextPanel;
     androidPanelApplied = true;
-    if (androidCompact)
-        workspace.showOnlyPanel ((Panel) androidPanel);
-    else
-        workspace.show ((Panel) androidPanel);
+    workspace.show ((Panel) androidPanel);
 }
 
 bool MainComponent::handleAndroidBackButton()

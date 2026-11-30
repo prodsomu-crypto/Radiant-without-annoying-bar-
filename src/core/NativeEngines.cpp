@@ -108,6 +108,7 @@ std::optional<ChannelDef> channelFromPreset (InstrumentKind kind, const Instrume
 
 const std::vector<InstrumentEngine>& instrumentEngines()
 {
+    // GMS, Morphine, Ogun and Kepler are registered as standalone engines; local fallbacks cover missing external oscillator/noise/DLL data.
     // name, preset folder (Generators), needs, beta. Engines that play from an empty state (LYNX's own defaults) need
     // nothing; the rest start from the user's FL "Default" preset (with its data files: DLL tables, wave folders...).
     static const std::vector<InstrumentEngine> list = {
@@ -115,13 +116,13 @@ const std::vector<InstrumentEngine>& instrumentEngines()
         { InstrumentKind::sytrus, "Sytrus", "Sytrus", fl, false },
         { InstrumentKind::harmor, "Harmor", "Harmor", fl, true },
         { InstrumentKind::harmless, "Harmless", "Harmless", own, false },
-        { InstrumentKind::gms, "GMS", "GMS", fl, false },
-        { InstrumentKind::morphine, "Morphine", "Morphine", fl, false },
-        { InstrumentKind::ogun, "Ogun", "Ogun", fl, false },
+        { InstrumentKind::gms, "GMS", "GMS", own, false },
+        { InstrumentKind::morphine, "Morphine", "Morphine", own, false },
+        { InstrumentKind::ogun, "Ogun", "Ogun", own, false },
         { InstrumentKind::toxic, "Toxic Biohazard", "Toxic Biohazard", fl, false },
         { InstrumentKind::poizone, "PoiZone", "PoiZone", fl, false },
         { InstrumentKind::sakura, "Sakura", "Sakura", fl, false },
-        { InstrumentKind::kepler, "Kepler", "Kepler", fl, false },
+        { InstrumentKind::kepler, "Kepler", "Kepler", own, false },
         { InstrumentKind::keplerExo, "Kepler Exo", "Kepler Exo", fl, false },
         { InstrumentKind::transistorbass, "Transistor Bass", "Transistor Bass", fl, false },
         { InstrumentKind::boobass, "BooBass", "", fl, false }, // (its multisample: the user's BooBass_Eng_x64.dll)
@@ -169,12 +170,6 @@ const InstrumentEngine* instrumentEngine (InstrumentKind kind)
         if (e.kind == kind)
             return &e;
     return nullptr;
-}
-
-bool randomisableWithoutFlStudio (InstrumentKind kind) noexcept
-{
-    const auto* engine = instrumentEngine (kind);
-    return engine != nullptr && engine->needs == Needs::nothing;
 }
 
 const EffectEngine* effectEngine (EffectKind kind)

@@ -116,35 +116,6 @@ std::vector<Preset> simSynthBank()
     b.push_back (make ("Random Bleeps", "FX", { "s&h", "random" },
                        { { wave1, 2 }, { lvl1, 1.0f }, { cutoff, 0.5f }, { emphasis, 0.55f }, { lfoOn, 1 }, { lfoShape, 3 }, { lfoRate, 0.62f },
                          { fLfo, 0.85f }, { lfo1, 0.62f }, { att, 0.0f }, { dec, 0.5f }, { sus, 0.8f }, { rel, 0.3f }, { chorus, 1 } }));
-    for (int i = 0; i < 10; ++i)
-    {
-        const float x = (float) i / 9.0f;
-        b.push_back (make ((std::string ("Factory Analog Sub ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "analog", "sub" },
-            { { wave1, 4 }, { lvl1, 0.8f }, { on2, 1 }, { wave2, i % 2 == 0 ? 2.0f : 4.0f }, { lvl2, 0.18f + 0.035f * x },
-              { coarse2, -12 - (i % 3) * 12 }, { cutoff, 0.18f + 0.025f * (float) i }, { emphasis, 0.12f + 0.025f * x },
-              { fEnv, 0.65f + 0.025f * x }, { fDec, 0.18f + 0.025f * x }, { fSus, 0.08f }, { att, 0.0f }, { dec, 0.35f + 0.035f * x },
-              { sus, 0.7f + 0.02f * x }, { rel, 0.12f + 0.015f * x } }));
-        b.push_back (make ((std::string ("Factory Sync Lead ") + std::to_string (i + 1)).c_str(), "Lead", { "factory", "lead", "sync" },
-            { { wave1, i % 2 == 0 ? 0.0f : 2.0f }, { shape1, 0.22f + 0.045f * x }, { warm1, i % 3 == 0 ? 1.0f : 0.0f },
-              { on2, 1 }, { wave2, 0 }, { lvl2, 0.38f + 0.04f * x }, { coarse2, (i % 5) * 3 - 6 }, { fine2, 0.52f + 0.008f * i },
-              { cutoff, 0.45f + 0.04f * x }, { emphasis, 0.15f + 0.02f * x }, { lfoOn, 1 }, { lfoShape, i % 4 }, { lfoRate, 0.35f + 0.035f * i },
-              { lfoDelay, 0.12f + 0.04f * x }, { lfo1, 0.52f + 0.006f * i }, { att, 0.005f }, { dec, 0.45f }, { sus, 0.78f }, { rel, 0.18f } }));
-        b.push_back (make ((std::string ("Factory Slow Bloom ") + std::to_string (i + 1)).c_str(), "Pad", { "factory", "pad", "ambient" },
-            { { wave1, i % 2 == 0 ? 0.0f : 1.0f }, { shape1, 0.18f + 0.04f * x }, { lvl1, 0.55f }, { warm1, 1 }, { on2, 1 }, { wave2, 0 },
-              { shape2, 0.28f + 0.04f * x }, { warm2, 1 }, { lvl2, 0.35f + 0.035f * x }, { coarse2, 12 }, { cutoff, 0.35f + 0.035f * i },
-              { att, 0.38f + 0.04f * x }, { dec, 0.65f }, { sus, 0.85f }, { rel, 0.48f + 0.035f * x },
-              { lfoOn, 1 }, { lfoShape, 2 }, { lfoRate, 0.18f + 0.025f * i }, { fLfo, 0.55f + 0.025f * x }, { chorus, 1 } }));
-        b.push_back (make ((std::string ("Factory Mallet Keys ") + std::to_string (i + 1)).c_str(), "Keys", { "factory", "keys", "mallet" },
-            { { wave1, i % 3 == 0 ? 4.0f : 1.0f }, { shape1, 0.2f + 0.04f * x }, { lvl1, 0.8f }, { on2, 1 }, { wave2, 2 },
-              { lvl2, 0.25f + 0.035f * x }, { coarse2, 12 + (i % 4) * 5 }, { cutoff, 0.45f + 0.04f * x }, { emphasis, 0.1f + 0.02f * i },
-              { fEnv, 0.65f + 0.025f * x }, { fDec, 0.2f + 0.02f * i }, { fSus, 0.0f }, { att, 0.0f }, { dec, 0.3f + 0.03f * i },
-              { sus, 0.1f }, { rel, 0.22f + 0.02f * x }, { vel, 0.65f } }));
-        b.push_back (make ((std::string ("Factory Motion FX ") + std::to_string (i + 1)).c_str(), "FX", { "factory", "fx", "motion" },
-            { { wave1, i % 2 == 0 ? 3.0f : 2.0f }, { lvl1, 0.55f + 0.035f * x }, { cutoff, 0.15f + 0.055f * i }, { emphasis, 0.3f + 0.035f * x },
-              { band, 0.1f + 0.035f * x }, { fEnv, 0.7f + 0.025f * i }, { fAtt, 0.25f + 0.05f * x }, { fDec, 0.5f + 0.035f * x },
-              { fSus, 0.25f + 0.03f * x }, { fRel, 0.4f + 0.035f * x }, { lfoOn, 1 }, { lfoShape, 3 }, { lfoRate, 0.3f + 0.035f * i },
-              { lfo1, 0.54f + 0.008f * i }, { att, 0.18f + 0.035f * x }, { dec, 0.5f }, { sus, 0.6f }, { rel, 0.4f } }));
-    }
     return b;
 }
 } // namespace lynx::banks

@@ -235,23 +235,59 @@ std::shared_ptr<const Tables> zeroTables()
     return z;
 }
 
-// tables per wave file, built once per process (a missing or unreadable file gives silent tables, like the model)
+// Independent fallback waves for Android and other systems without FL Studio's GMS wave folder.
+// These are original analytic waveforms, not copies of Image-Line's factory WAVs.
+std::vector<float> fallbackWaveSamples (std::string name)
+{
+    if (name.empty())
+        return {};
+    std::replace (name.begin(), name.end(), '\\', '/');
+    if (const auto slash = name.find_last_of ('/'); slash != std::string::npos)
+        name = name.substr (slash + 1);
+    if (const auto dot = name.find_last_of ('.'); dot != std::string::npos)
+        name.resize (dot);
+    std::transform (name.begin(), name.end(), name.begin(), [] (unsigned char c) { return (char) std::tolower (c); });
+    constexpr int n = 2048;
+    std::vector<float> samples ((std::size_t) n);
+    for (int i = 0; i < n; ++i)
+    {
+        const double phase = (double) i / (double) n;
+        double v = 0.0;
+        if (name == "sine" || name == "keys")
+            v = std::sin (twoPi * phase);
+        else if (name == "triangle" || name == "smooth sub" || name == "rhodes" || name == "string")
+            v = 1.0 - 4.0 * std::abs (phase - 0.5);
+        else if (name.rfind ("square", 0) == 0)
+            v = phase < 0.5 ? 1.0 : -1.0;
+        else if (name == "digital" || name == "double spike" || name == "devils horn" || name == "liquid")
+            v = 0.72 * std::sin (twoPi * phase) + 0.28 * std::sin (twoPi * 2.0 * phase);
+        else
+            v = 2.0 * phase - 1.0;
+        samples[(std::size_t) i] = (float) v;
+    }
+    return samples;
+}
+
+// Tables are cached per source. When the user's FL wave file is absent, build a useful analytic fallback instead of
+// the silent table that previously made the oscillator disappear.
 std::shared_ptr<const Tables> waveTables (const std::string& dir, const std::string& name)
 {
     static std::mutex mutex;
     static std::map<std::string, std::shared_ptr<const Tables>> cache;
-    if (dir.empty() || name.empty())
+    if (name.empty())
         return zeroTables();
-    const auto path = dir + "/" + name + ".wav";
+    const auto path = dir.empty() ? std::string() : dir + "/" + name + ".wav";
+    const auto key = path.empty() ? std::string ("builtin:") + name : path;
     {
         const std::lock_guard<std::mutex> lock (mutex);
-        if (const auto it = cache.find (path); it != cache.end())
+        if (const auto it = cache.find (key); it != cache.end())
             return it->second;
     }
-    const auto x = readWaveChannel0 (readFileBytes (path));
-    auto T = x.empty() ? zeroTables() : buildTables (x);
+    const auto x = path.empty() ? std::vector<float>() : readWaveChannel0 (readFileBytes (path));
+    const auto fallback = x.empty();
+    const auto T = buildTables (fallback ? fallbackWaveSamples (name) : x);
     const std::lock_guard<std::mutex> lock (mutex);
-    return cache.emplace (path, T).first->second;
+    return cache.emplace (key, T).first->second;
 }
 
 // FUN_1800f0ed2…: 65 536 (g, k) pairs, independent of the sample rate

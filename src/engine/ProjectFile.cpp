@@ -2067,7 +2067,8 @@ juce::String toJson (const Song& song)
                 if (extra)
                     for (auto v : { n.release, n.modX, n.modY })
                         note.add (juce::roundToInt (v * 1000.0f) / 1000.0);
-                if (n.colour != 0 || n.group != 0)
+                // These are positional fields: keep the colour slot even when it is zero if a group or pitch curve follows.
+                if (n.colour != 0 || n.group != 0 || ! n.pitchCurve.empty())
                     note.add (n.colour);
                 if (n.group != 0 || ! n.pitchCurve.empty()) note.add (n.group);
                 if (! n.pitchCurve.empty()) { juce::Array<juce::var> pc; for (const auto& pt : n.pitchCurve) { pc.add (pt.frac); pc.add ((double) pt.semitones); } note.add (juce::var (pc)); }
@@ -2448,9 +2449,19 @@ std::optional<Song> fromJson (const juce::String& json, juce::String& error)
                         }
                         if (n.size() >= 14)
                             note.colour = juce::jlimit (0, noteColourCount - 1, (int) n[13]);
-                        if (n.size() >= 15) note.group = juce::jmax (0, (int) n[14]);
-                        if (n.size() >= 16 && n[15].isArray()) if (const auto* pc = n[15].getArray())
-                            for (int k = 0; k + 1 < pc->size(); k += 2) note.pitchCurve.push_back ({ juce::jlimit (0.0, 1.0, (double) (*pc)[k]), juce::jlimit (-48.0f, 48.0f, (float) (double) (*pc)[k + 1]) });
+                        // Older saves omitted the zero colour placeholder when both colour and group were zero,
+                        // putting the pitch-curve array at index 14. Accept that layout as well as the corrected one.
+                        if (n.size() >= 15 && ! n[14].isArray())
+                            note.group = juce::jmax (0, (int) n[14]);
+                        const juce::Array<juce::var>* pc = nullptr;
+                        if (n.size() >= 16 && n[15].isArray())
+                            pc = n[15].getArray();
+                        else if (n.size() == 15 && n[14].isArray())
+                            pc = n[14].getArray();
+                        if (pc != nullptr)
+                            for (int k = 0; k + 1 < pc->size(); k += 2)
+                                note.pitchCurve.push_back ({ juce::jlimit (0.0, 1.0, (double) (*pc)[k]),
+                                                             juce::jlimit (-48.0f, 48.0f, (float) (double) (*pc)[k + 1]) });
                     }
 
                     if (note.channel >= 0 && note.channel < (int) song.channels.size())

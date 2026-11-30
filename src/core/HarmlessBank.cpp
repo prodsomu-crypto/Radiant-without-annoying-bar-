@@ -15,7 +15,7 @@ namespace lynx::banks
 {
 namespace
 {
-using Values = std::vector<std::pair<int, float>>;
+using Values = std::initializer_list<std::pair<int, float>>;
 
 enum : int
 {
@@ -140,34 +140,6 @@ std::vector<Preset> harmlessBank()
     b.push_back (make ("Grit Riser", "FX", { "riser", "gritty" },
                        { { grit, 600 }, { fEnv, 700 }, { fAtt, 700 }, { fDec, 1000 }, { freq, 1500 }, { res, 500 }, { att, 600 },
                          { rel, 500 }, { uniOrder, 5 }, { uniPitch, 180 }, { revType, 4 }, { revWet, 400 }, { vol, 1400 } }));
-    for (int i = 0; i < 10; ++i)
-    {
-        auto name = std::string ("Factory Sub Circuit ") + std::to_string (i + 1);
-        b.push_back (make (name.c_str(), "Bass", { "factory", "sub", "mono" },
-            { { sub1, 650 + 35 * i }, { freq, 1550 + 240 * i }, { fEnv, 220 + 48 * i }, { fDec, 180 + 32 * i },
-              { res, 140 + 45 * i }, { grit, 20 + 22 * i }, { dec, 250 + 24 * i }, { rel, 90 + 18 * i },
-              { mono, 1 }, { porta, i % 3 == 0 ? 1.0f : 0.0f }, { portaTime, 120 + 26 * i }, { vol, 420 + 12 * i } }));
-        name = std::string ("Factory Rubber Bass ") + std::to_string (i + 1);
-        b.push_back (make (name.c_str(), "Bass", { "factory", "bass", "pluck" },
-            { { colour, (float) (i % 7) }, { freq, 2200 + 260 * i }, { fEnv, 300 + 42 * i }, { fDec, 220 + 28 * i },
-              { res, 180 + 38 * i }, { pluck, 180 + 24 * i }, { dec, 180 + 35 * i }, { rel, 110 + 14 * i },
-              { detune, 10 + 9 * i }, { mono, 1 }, { vol, 420 + 12 * i } }));
-        name = std::string ("Factory Neon Lead ") + std::to_string (i + 1);
-        b.push_back (make (name.c_str(), "Lead", { "factory", "lead", "unison" },
-            { { uniOrder, 2 + (i % 6) }, { uniPitch, 45 + 14 * i }, { uniPan, 80 + 7 * i }, { freq, 3900 + 250 * i },
-              { res, 120 + 30 * i }, { vib, 45 + 22 * i }, { lfoSpeed, 1900 + 420 * i }, { rel, 160 + 20 * i },
-              { chType, (float) (i % 3) }, { chMix, 160 + 25 * i }, { vol, 420 + 12 * i } }));
-        name = std::string ("Factory Slow Motion Pad ") + std::to_string (i + 1);
-        b.push_back (make (name.c_str(), "Pad", { "factory", "pad", "ambient" },
-            { { freq, 1900 + 210 * i }, { fEnv, 180 + 32 * i }, { fAtt, 420 + 45 * i }, { fDec, 600 + 35 * i },
-              { rel, 500 + 45 * i }, { att, 420 + 40 * i }, { uniOrder, 2 + (i % 6) }, { uniPitch, 45 + 12 * i },
-              { phWidth, 180 + 25 * i }, { phSpeed, 900 + 350 * i }, { revType, 2 + (i % 3) }, { revWet, 260 + 20 * i }, { vol, 420 + 12 * i } }));
-        name = std::string ("Factory Glass Keys ") + std::to_string (i + 1);
-        b.push_back (make (name.c_str(), "Keys", { "factory", "keys", "bell" },
-            { { colour, 1 + (i % 6) }, { freq, 4200 + 230 * i }, { pluck, 100 + 25 * i }, { dec, 350 + 35 * i },
-              { rel, 220 + 18 * i }, { detune, 4 + 7 * i }, { vib, 10 + 8 * i }, { res, 90 + 22 * i },
-              { delType, 1 + (i % 3) }, { delVol, 120 + 22 * i }, { delFb, 180 + 18 * i }, { delTime, 48 + 12 * i }, { vol, 420 + 12 * i } }));
-    }
     return b;
 }
 } // namespace lynx::banks

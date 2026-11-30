@@ -1107,8 +1107,7 @@ public:
 
         // A native randomiser is offered only when this engine is explicitly marked as FL-independent and its
         // saved state can be edited through the parameter table (or the dedicated 3x Osc controls).
-        if (natives::randomisableWithoutFlStudio (def.instrument)
-            && (modelTable != nullptr || threeOsc) && ! knobs.empty() && ! engineFilesMissing)
+        if (natives::randomisableWithoutFlStudio (def.instrument) && ! engineFilesMissing)
         {
             randomiseButton.setButtonText (tr ("Randomise"));
             randomiseButton.setTooltip (tr ("Generate a fresh sound from this instrument's parameters"));
@@ -1246,10 +1245,14 @@ public:
             return;
 
         auto& random = juce::Random::getSystemRandom();
-        if (modelTable != nullptr)
+        // Use the engine's descriptor table rather than the editor's visible-table pointer. The latter is
+        // intentionally cleared for some valid fallback/dedicated editors, which used to hide or disable
+        // randomisation even though the native engine can still write the state.
+        const auto* randomTable = modelparams::tableOf (instrumentKind);
+        if (randomTable != nullptr && randomTable->params != nullptr)
         {
-            ref.edit (engine, [this, &random] (ChannelDef& channelDef) {
-                for (const auto& parameter : *modelTable->params)
+            ref.edit (engine, [randomTable, &random] (ChannelDef& channelDef) {
+                for (const auto& parameter : *randomTable->params)
                 {
                     const juce::String name = juce::String::fromUTF8 (parameter.name.c_str());
                     // Keep the instrument's output at a useful level, and avoid Harmless' FL-file-backed compressor
@@ -1388,7 +1391,8 @@ public:
     void syncKnobs (bool all = false)
     {
         const auto* c = channelNow();
-        if (c == nullptr || modelTable == nullptr)
+        const auto* table = modelTable != nullptr ? modelTable : modelparams::tableOf (instrumentKind);
+        if (c == nullptr || table == nullptr)
             return;
         for (auto& k : knobs)
             if (const auto* p = modelparams::findByName (instrumentKind, k->getName().toStdString()); p != nullptr && (all || p->index >= tbseq::length))

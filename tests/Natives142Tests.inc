@@ -5,6 +5,9 @@
 #include "core/NativeEngines.h"
 #include "core/VocalPitch.h"
 
+#include <cmath>
+#include <set>
+
 namespace natives142
 {
 // the user's FL installation as the tests see it (WSL / POSIX): FL's backslashes become '/', names matched ignoring case
