@@ -83,6 +83,8 @@ std::optional<ChannelDef> withPreset (const ChannelDef& current, const std::stri
 // Whether a new instance can be made on this PC
 bool available (const InstrumentEngine& e, const FlAccess& fl);
 bool available (const EffectEngine& e, const FlAccess& fl);
+// Whether this built-in instrument has a usable engine without any FL Studio files (eligible for native tools).
+bool randomisableWithoutFlStudio (InstrumentKind kind) noexcept;
 
 // A new channel / slot of that engine, or nullopt when it can't be made here (FL not installed, preset unreadable,
 // the engine's data files missing). The channel keeps its default name; mixerTrack is left to the caller.
