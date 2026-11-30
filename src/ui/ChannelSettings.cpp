@@ -1238,7 +1238,7 @@ public:
     }
 
     // One atomic, undoable randomisation step. Model-table instruments are written directly through their
-    // validated parameter descriptors; 3x Osc reuses its existing slider callbacks for its versioned state.
+    // validated parameter descriptors; 3x Osc uses its version-aware state writer.
     void randomiseParameters()
     {
         if (! randomiseButton.isVisible() || ! natives::randomisableWithoutFlStudio (instrumentKind)
