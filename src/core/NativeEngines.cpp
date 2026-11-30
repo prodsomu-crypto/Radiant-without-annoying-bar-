@@ -108,6 +108,7 @@ std::optional<ChannelDef> channelFromPreset (InstrumentKind kind, const Instrume
 
 const std::vector<InstrumentEngine>& instrumentEngines()
 {
+    // GMS, Morphine, Ogun and Kepler are registered as standalone engines; local fallbacks cover missing external oscillator/noise/DLL data.
     // name, preset folder (Generators), needs, beta. Engines that play from an empty state (LYNX's own defaults) need
     // nothing; the rest start from the user's FL "Default" preset (with its data files: DLL tables, wave folders...).
     static const std::vector<InstrumentEngine> list = {
