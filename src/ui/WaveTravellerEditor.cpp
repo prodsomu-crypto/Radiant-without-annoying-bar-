@@ -389,6 +389,7 @@ public:
         button (loadButton, tr ("Load sample..."), tr ("The sample the curves travel through (or drop a sample here)"), [this] { chooseSample(); });
         button (presetButton, tr ("Presets"), tr ("FL Studio's Wave Traveller presets: the curves of this key"), [this] { presetMenu(); });
         button (keyButton, tr ("Key"), tr ("Copy or reset this key's patch"), [this] { keyMenu(); });
+        button (randomiseButton, tr ("Randomise"), tr ("Generate a new Wave Traveller patch for this key"), [this] { randomisePatch(); });
         button (waveButton, tr ("Position"), tr ("Edit the position curve: where the note is in the sample over its time"), [this] { showVolume (false); });
         button (volButton, tr ("Volume"), tr ("Edit the volume curve"), [this] { showVolume (true); });
         waveButton.setRadioGroupId (1);
@@ -485,6 +486,8 @@ public:
         top.removeFromLeft (6);
         keyButton.setBounds (top.removeFromLeft (60));
         top.removeFromLeft (8);
+        randomiseButton.setBounds (top.removeFromLeft (92));
+        top.removeFromLeft (8);
         keyLabel.setBounds (top.removeFromRight (150));
         sampleLabel.setBounds (top);
         r.removeFromTop (6);
@@ -558,6 +561,44 @@ private:
     {
         change (current());
         current().rebuild();
+        commit();
+    }
+
+    // A fresh procedural patch for the selected key. Curves are rebuilt with ordered points and safe endpoints;
+    // the volume curve stays open at both ends and mute gates remain enabled so randomisation cannot silence the patch.
+    void randomisePatch()
+    {
+        auto& p = current();
+        auto& random = juce::Random::getSystemRandom();
+        p.name = "Randomised";
+        p.splineType = random.nextBool() ? 1 : 0;
+        p.speedBeats = 0.125f + random.nextFloat() * 7.875f;
+        p.absSpeed = 0.25f + random.nextFloat() * 3.75f;
+        p.attackMs = 1.0f + random.nextFloat() * 299.0f;
+        p.releaseMs = 1.0f + random.nextFloat() * 699.0f;
+        p.start = random.nextFloat() * 0.4f;
+        p.end = p.start + 0.35f + random.nextFloat() * (0.65f - p.start);
+        p.mutes = { wavetrav::Mute { true, 0.0f } };
+
+        auto randomiseCurve = [&random] (std::vector<Point>& points, bool volume) {
+            const auto count = 4 + random.nextInt (5); // four to eight ordered control points
+            std::vector<Point> next;
+            next.reserve ((std::size_t) count);
+            for (int i = 0; i < count; ++i)
+            {
+                const auto x = (float) i / (float) (count - 1);
+                const auto y = i == 0 || i == count - 1 ? (volume ? 1.0f : (i == 0 ? 0.0f : 1.0f))
+                                                       : random.nextFloat();
+                auto point = wavetrav::newPoint (x, y);
+                point.type = segmentTypes[random.nextInt ((int) std::size (segmentTypes))].type;
+                point.tension = 0.1f + random.nextFloat() * 0.8f;
+                next.push_back (std::move (point));
+            }
+            points = std::move (next);
+        };
+        randomiseCurve (p.wave, false);
+        randomiseCurve (p.vol, true);
+        p.rebuild();
         commit();
     }
 
@@ -671,7 +712,7 @@ private:
     wavetrav::State state;
     std::vector<std::uint8_t> lastState;
     std::string samplePath;
-    juce::TextButton loadButton, presetButton, keyButton, waveButton, volButton;
+    juce::TextButton loadButton, presetButton, keyButton, randomiseButton, waveButton, volButton;
     juce::ComboBox mode;
     juce::Label sampleLabel, keyLabel;
     std::unique_ptr<ctlui::Knob> speedTempo, speedAbs, attack, release, start, end;
