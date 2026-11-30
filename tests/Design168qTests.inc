@@ -55,10 +55,16 @@ TEST (advanced_non_drum_instrument_banks_are_populated)
     for (const auto kind : kinds)
     {
         const auto& bank = banks::bankOf (kind);
-        CHECK (bank.size() >= 64);
+        CHECK (bank.size() >= 500);
         std::set<std::string> names;
         for (const auto& preset : bank)
+        {
+            CHECK (preset.apply != nullptr);
+            CHECK (! preset.name.empty());
+            CHECK (! preset.category.empty());
+            CHECK (! preset.tags.empty());
             CHECK (names.insert (preset.name).second);
+        }
     }
 }
  

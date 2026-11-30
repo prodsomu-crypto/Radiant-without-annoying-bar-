@@ -106,14 +106,13 @@ TEST (natives142_lists_and_no_fl_installation)
     CHECK (natives::instrumentEngine (InstrumentKind::sytrus) != nullptr && natives::instrumentEngine (InstrumentKind::synth) == nullptr);
     CHECK (natives::effectEngine (EffectKind::newtone) != nullptr && natives::effectEngine (EffectKind::eq) == nullptr);
 
-    // without FL: engines with built-in defaults or a bank that contains a complete standalone seed state are made.
-    // Sytrus and Harmor banks vary an installed factory patch and are intentionally not standalone seed states.
+    // without FL: the engines with LYNX's own defaults or a LYNX preset bank (round 168n) are made and play, the
+    // others are not available
     natives::FlAccess none;
     for (const auto& e : natives::instrumentEngines())
     {
         const auto c = natives::makeChannel (e.kind, none);
-        const auto own = e.needs == natives::Needs::nothing
-                         || (lynx::banks::hasBank (e.kind) && e.kind != InstrumentKind::sytrus && e.kind != InstrumentKind::harmor);
+        const auto own = e.needs == natives::Needs::nothing || lynx::banks::hasBank (e.kind);
         CHECK (natives::available (e, none) == own);
         CHECK (c.has_value() == own);
         if (c)

@@ -1,21 +1,8 @@
 // LYNX's own preset banks (core/LynxBanks.h): one line per engine, LYNX_BANK (<InstrumentKind name>, <factory>).
 // The factory is defined in lynx::banks by the engine's bank file (add that file to CMakeLists.txt,
 // scripts/build-local.sh CORE and scripts/build-windows-zig.sh next to src/core/LynxBanks.cpp).
-LYNX_BANK (sytrus, sytrusBank)
-LYNX_BANK (harmor, harmorBank)
 LYNX_BANK (threeosc, threeOscBank) // core/ThreeOscBank.cpp
 LYNX_BANK (wavetraveller, waveTravellerBank) // core/WaveTravellerBank.cpp
-LYNX_BANK (gms, gmsBank) // core/AdvancedSynthBanks.cpp
-LYNX_BANK (morphine, morphineBank)
-LYNX_BANK (ogun, ogunBank)
-LYNX_BANK (kepler, keplerBank)
-LYNX_BANK (keplerExo, keplerExoBank)
-LYNX_BANK (transistorbass, transistorBassBank)
-LYNX_BANK (minisynth, miniSynthBank)
-LYNX_BANK (sawer, sawerBank)
-LYNX_BANK (slayer, slayerBank)
-LYNX_BANK (flkeys, flKeysBankFactory)
-LYNX_BANK (boobass, booBassBank)
 LYNX_BANK (toxic, toxicBank)       // core/ToxicBank.cpp (round 168n)
 LYNX_BANK (poizone, poizoneBank)   // core/PoiZoneBank.cpp (round 168n)
 LYNX_BANK (fruitkick, fruitKickBank)   // core/DrumBanks.cpp (round 168p)

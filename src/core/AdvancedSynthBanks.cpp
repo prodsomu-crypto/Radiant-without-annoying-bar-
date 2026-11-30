@@ -36,7 +36,11 @@ constexpr VoiceFamily families[] {
     { "Glass Lead", "Lead", 0.001f, 0.52f, 0.08f, 0.42f, 0.92f, 0.12f },
     { "Warm Poly Pad", "Pad", 0.48f, 0.72f, 0.82f, 0.78f, 0.48f, 0.18f },
     { "Dark Atmosphere", "Pad", 0.66f, 0.86f, 0.76f, 0.90f, 0.26f, 0.24f },
-    { "Tine Pluck", "Keys", 0.001f, 0.20f, 0.04f, 0.24f, 0.82f, 0.14f }
+    { "Tine Pluck", "Keys", 0.001f, 0.20f, 0.04f, 0.24f, 0.82f, 0.14f },
+    { "Soft Bell Pluck", "Keys", 0.001f, 0.56f, 0.02f, 0.38f, 0.90f, 0.06f },
+    { "FM Mallet", "Keys", 0.001f, 0.31f, 0.00f, 0.18f, 0.95f, 0.10f },
+    { "Dusty Organ", "Keys", 0.012f, 0.20f, 0.88f, 0.10f, 0.65f, 0.16f },
+    { "Ambient Bloom", "Pad", 0.78f, 0.92f, 0.74f, 0.95f, 0.36f, 0.14f }
 };
 
 std::string lower (std::string s)
@@ -49,42 +53,53 @@ std::optional<float> targetFor (const std::string& rawName, int family, int vari
 {
     const auto name = lower (rawName);
     const auto& f = families[family];
-    const float wiggle = ((variation % 6) - 2.5f) * 0.035f;
-    if (name.find ("attack") != std::string::npos) return std::clamp (f.attack + wiggle, 0.001f, 0.95f);
-    if (name.find ("decay") != std::string::npos) return std::clamp (f.decay + wiggle, 0.02f, 0.98f);
-    if (name.find ("sustain") != std::string::npos) return std::clamp (f.sustain + wiggle, 0.0f, 1.0f);
-    if (name.find ("release") != std::string::npos) return std::clamp (f.release + wiggle, 0.01f, 0.98f);
+    // 42 steps per family: continuous controls sweep smoothly, while discrete controls move through
+    // a small set of musically useful modes. This keeps the larger bank from being mostly duplicates.
+    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);
+    const float centered = position * 2.0f - 1.0f;
+    const float wiggle = centered * 0.12f;
+
+    if (name.find ("attack") != std::string::npos) return std::clamp (f.attack + wiggle * 0.45f, 0.001f, 0.95f);
+    if (name.find ("decay") != std::string::npos) return std::clamp (f.decay + wiggle * 0.65f, 0.02f, 0.98f);
+    if (name.find ("sustain") != std::string::npos) return std::clamp (f.sustain + wiggle * 0.80f, 0.0f, 1.0f);
+    if (name.find ("release") != std::string::npos) return std::clamp (f.release + wiggle * 0.65f, 0.01f, 0.98f);
     if (name.find ("cutoff") != std::string::npos || name.find ("filter frequency") != std::string::npos)
-        return std::clamp (f.cutoff + wiggle * 2.0f, 0.02f, 0.98f);
+        return std::clamp (f.cutoff + wiggle * 1.65f, 0.02f, 0.98f);
     if (name.find ("resonance") != std::string::npos)
-        return std::clamp (f.resonance + wiggle, 0.0f, 0.9f);
+        return std::clamp (f.resonance + wiggle * 0.75f, 0.0f, 0.9f);
     if (name.find ("pan") != std::string::npos)
-        return std::clamp (0.5f + wiggle * 0.5f, 0.35f, 0.65f);
+        return std::clamp (0.5f + centered * 0.10f, 0.36f, 0.64f);
     if (name.find ("stereo") != std::string::npos || name.find ("width") != std::string::npos)
-        return std::clamp (0.35f + 0.08f * (float) variation + 0.05f * (float) (family % 3), 0.0f, 1.0f);
+        return std::clamp (0.18f + 0.72f * position + 0.025f * (float) (family % 3), 0.0f, 1.0f);
     if (name.find ("wave") != std::string::npos || name.find ("shape") != std::string::npos
         || name.find ("kind") != std::string::npos || name.find ("mode") != std::string::npos
         || name.find ("destination") != std::string::npos || name.find ("source") != std::string::npos
         || name.find ("type") != std::string::npos)
-        return (float) ((family + variation) % 6) / 5.0f;
+        return (float) ((family * 3 + (int) (position * 5.999f)) % 6) / 5.0f;
     if (name.find ("pitch") != std::string::npos || name.find ("transpose") != std::string::npos
         || name.find ("octave") != std::string::npos || name.find ("tune") != std::string::npos)
-        return std::clamp (0.5f + wiggle * 2.0f + (float) (family % 3 - 1) * 0.035f, 0.0f, 1.0f);
-    if (name.find ("volume") != std::string::npos || name.find ("level") != std::string::npos)
-        return 0.68f + 0.035f * (float) (variation % 5);
-    if (name.find ("mix") != std::string::npos || name.find ("amount") != std::string::npos
-        || name.find ("depth") != std::string::npos || name.find ("feedback") != std::string::npos)
-        return std::clamp (0.18f + 0.09f * (float) ((family + variation) % 7), 0.0f, 0.85f);
-    if (name.find ("detune") != std::string::npos)
-        return 0.48f + wiggle;
-    if (name.find ("rate") != std::string::npos || name.find ("speed") != std::string::npos
-        || name.find ("time") != std::string::npos)
-        return std::clamp (0.12f + 0.13f * (float) ((family + variation) % 7), 0.0f, 1.0f);
-    if (name.find ("on") != std::string::npos || name.find ("enable") != std::string::npos)
-        return (family == 5 || family == 6 || variation % 3 == 0) ? 1.0f : 0.0f;
+        return std::clamp (0.5f + wiggle + (float) (family % 3 - 1) * 0.035f, 0.0f, 1.0f);
     if (name.find ("drive") != std::string::npos || name.find ("distortion") != std::string::npos
         || name.find ("overdrive") != std::string::npos)
-        return family == 2 || family == 3 ? 0.35f + 0.06f * (float) variation : 0.08f;
+        return family == 2 || family == 3 ? 0.16f + 0.38f * position : 0.025f + 0.16f * position;
+    if (name.find ("volume") != std::string::npos || name.find ("level") != std::string::npos)
+        return 0.70f + 0.22f * position;
+    if (name.find ("mix") != std::string::npos || name.find ("amount") != std::string::npos
+        || name.find ("depth") != std::string::npos || name.find ("feedback") != std::string::npos)
+        return std::clamp (0.08f + 0.72f * position + 0.025f * (float) (family % 3), 0.0f, 0.88f);
+    if (name.find ("detune") != std::string::npos)
+        return 0.40f + 0.20f * position;
+    if (name.find ("rate") != std::string::npos || name.find ("speed") != std::string::npos || name.find ("time") != std::string::npos)
+        return std::clamp (0.08f + 0.80f * position, 0.0f, 1.0f);
+
+    // Match toggle names as controls, not arbitrary substrings such as the "on" in "modulation".
+    const bool toggle = name == "on" || name.ends_with (" on") || name.find ("enable") != std::string::npos
+                        || name == "mono" || name.ends_with (" mono") || name.find ("monophonic") != std::string::npos
+                        || (name.find ("portamento") != std::string::npos && name.find ("time") == std::string::npos)
+                        || name.find ("legato") != std::string::npos
+                        || (name.find ("sync") != std::string::npos && name.find ("rate") == std::string::npos);
+    if (toggle)
+        return (family == 5 || family == 6 || family == 8 || family == 11 || variation % 4 == 0) ? 1.0f : 0.0f;
     return std::nullopt;
 }
 
@@ -96,7 +111,7 @@ std::vector<Preset> parameterBank (InstrumentKind kind)
         return bank;
 
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 12; ++v)
+        for (int v = 0; v < 42; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "synth", lower (families[f].category) },
@@ -124,7 +139,7 @@ std::vector<Preset> flKeysBank()
 {
     std::vector<Preset> bank;
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 8; ++v)
+        for (int v = 0; v < 42; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "fl-keys", lower (families[f].category) },
@@ -162,7 +177,7 @@ std::optional<float> sytrusTarget (const sytrus::Setting& p, int family, int var
 {
     const auto n = lower (p.name);
     const auto& f = families[family];
-    const float wiggle = ((variation % 7) - 3.0f) * 0.035f;
+    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);\n    const float wiggle = (position * 2.0f - 1.0f) * 0.12f;
 
     if (n == "master level") return 0.88f + wiggle * 0.35f;
     if (n == "master lfo") return 0.5f + wiggle;
@@ -222,7 +237,7 @@ std::optional<float> harmorTarget (const harmorui::Control& p, int family, int v
 {
     const auto n = lower (p.name);
     const auto& f = families[family];
-    const float wobble = ((variation % 7) - 3.0f) * 0.035f;
+    const float position = std::clamp ((float) variation / 41.0f, 0.0f, 1.0f);\n    const float wobble = (position * 2.0f - 1.0f) * 0.12f;
 
     if (n.find ("phase start") != std::string::npos) return 0.08f + 0.035f * (float) (variation % 6);
     if (n.find ("phase randomness") != std::string::npos) return family == 4 || family == 6 ? 0.38f : 0.08f;
@@ -278,7 +293,7 @@ std::vector<Preset> sytrusBank()
 {
     std::vector<Preset> bank;
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 10; ++v)
+        for (int v = 0; v < 42; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "sytrus", lower (families[f].category) },
@@ -302,7 +317,7 @@ std::vector<Preset> harmorBank()
 {
     std::vector<Preset> bank;
     for (int f = 0; f < (int) std::size (families); ++f)
-        for (int v = 0; v < 10; ++v)
+        for (int v = 0; v < 42; ++v)
         {
             const auto name = std::string (families[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, families[f].category, { "factory", "lynx", "harmor", lower (families[f].category) },
@@ -346,7 +361,7 @@ std::vector<Preset> booBassBank()
         { "Cut Through Mix", "Bass", 0.56f, 0.76f, 0.82f }
     };
     for (int f = 0; f < (int) std::size (tones); ++f)
-        for (int v = 0; v < 8; ++v)
+        for (int v = 0; v < 64; ++v)
         {
             const auto name = std::string (tones[f].name) + " " + (v < 9 ? "0" : "") + std::to_string (v + 1);
             bank.push_back ({ name, tones[f].category, { "factory", "lynx", "boobass", "bass" },
@@ -354,7 +369,7 @@ std::vector<Preset> booBassBank()
                                   if (channel.instrument != InstrumentKind::boobass || channel.samplePath.empty())
                                       return;
                                   const auto& t = tones[f];
-                                  const float n = ((v % 8) - 3.5f) * 0.028f;
+                                  const float n = ((float) v / 63.0f - 0.5f) * 0.18f;
                                   channel.modelParams = {
                                       std::clamp (t.bass + n, 0.0f, 1.0f) * 65535.0f,
                                       std::clamp (t.mid - n * 0.5f, 0.0f, 1.0f) * 65535.0f,
