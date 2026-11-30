@@ -52,13 +52,14 @@ Preset snapshotPreset (const std::string& name, const std::string& category, Cha
 }
 
 void appendControlVariants (std::vector<Preset>& bank, InstrumentKind kind, const char* prefix, const char* category,
-                            const std::vector<const char*>& controls)
+                            const std::vector<const char*>& controls, int baseIndex = 0,
+                            float minNormal = 0.14f, float maxNormal = 0.86f)
 {
-    if (bank.empty() || controls.empty())
+    if (bank.empty() || controls.empty() || baseIndex < 0 || baseIndex >= (int) bank.size())
         return;
     ChannelDef base;
     base.instrument = kind;
-    bank.front().apply (base);
+    bank[(std::size_t) baseIndex].apply (base);
     for (int i = 0; i < 50; ++i)
     {
         ChannelDef variant = base;
@@ -69,11 +70,20 @@ void appendControlVariants (std::vector<Preset>& bank, InstrumentKind kind, cons
                 continue;
             const float cycle = (float) ((i * (7 + (int) j * 2) + (int) j * 11) % 50) / 49.0f;
             const float wave = 0.5f + 0.5f * std::sin (6.283185307f * (cycle + 0.07f * (float) j));
-            const float normal = 0.14f + 0.72f * wave;
+            const float normal = minNormal + (maxNormal - minNormal) * wave;
             const float value = control->low + (control->high - control->low) * normal;
-            const int part = kind == InstrumentKind::drumaxx ? (i * 3 + (int) j) % 8
-                           : kind == InstrumentKind::drumsynth ? 48 : 0;
-            drumcontrols::setValue (variant, *control, value, part);
+            if (kind == InstrumentKind::drumsynth)
+            {
+                // Keep DrumSynth Live's same-pitch note slots identical in every octave.
+                const int pitchClass = (i + (int) j) % 12;
+                for (int key = pitchClass; key < 120; key += 12)
+                    drumcontrols::setValue (variant, *control, value, key);
+            }
+            else
+            {
+                const int part = kind == InstrumentKind::drumaxx ? (i * 3 + (int) j) % 8 : 0;
+                drumcontrols::setValue (variant, *control, value, part);
+            }
         }
         const auto name = std::string (prefix) + " " + std::to_string (i + 1);
         bank.push_back (snapshotPreset (name, category, std::move (variant)));
@@ -264,7 +274,8 @@ std::vector<Preset> sakuraBank()
         0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
         0.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0.5f, 0.5f, 0.5f, 1, 0.5f, 0.8f, 0.7f, 0.5f, 6, 0.6f, 0,
         1, 4, 0.45f, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5f }, { "string", "physical" }));
-    appendControlVariants (b, InstrumentKind::sakura, "Sakura String Texture", "Physical", { "Master", "Amp attack", "Amp release", "Str1 decay", "Str2 decay", "Saturation", "String mix", "Comb feedback", "Delay wet", "Chorus wet", "Reverb mix", "Noise level", "LFO rate", "Transpose" });
+    appendControlVariants (b, InstrumentKind::sakura, "Sakura String Texture", "Physical",
+                           { "Str1 decay", "Str1 damp", "Str2 decay", "Str2 damp", "Saturation" }, 1, 0.22f, 0.72f);
     return b;
 }
 
@@ -316,7 +327,9 @@ std::vector<Preset> drumaxxBank()
         0.5f, 0.5f, 0, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.7f, 0.5f, 0, 0.5f, 0.5f, 1, 0, 0, 0, 1, 0, 0, 0, 49, 0.4f, 0.5f, 0, 0,
         0.88f, 0.25f, 0, 0, 0.92f, 1, 0.15f, 0.5f, 0.5f, 0.07f, 0.03f, 0.35f, 0.5f, 0.5f, 0.5f, 0, 0.62f, 0.9f, 0.5f, 0.5f, 0.5f, 0.5f,
         0.5f, 0.5f, 0.5f, 0, 0.35f, 0.5f, 1, 0, 0, 0, 1, 0, 0, 0 }, { "kit", "physical" }));
-    appendControlVariants (b, InstrumentKind::drumaxx, "Drumaxx Kit Variation", "Kit", { "Mallet amp", "Mallet decay", "Membrane tension", "Membrane size", "Low freq", "Mid level", "High level", "Lo-fi", "Hold", "Master" });
+    appendControlVariants (b, InstrumentKind::drumaxx, "Drumaxx Kit Variation", "Kit",
+                           { "Membrane tension", "Membrane phase", "Membrane material", "Membrane size", "Membrane shape",
+                             "Low freq", "Low res", "SOF freq", "Mid freq", "High freq", "High res", "Hold" }, 0, 0.25f, 0.62f);
     return b;
 }
 
@@ -341,7 +354,9 @@ std::vector<Preset> drumSynthBank()
         118, 0, 72, 70, -1, 0, 64, 0, 64, 64, 64, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 51, 128, 0, 0, 0, 500, 64, 64, 64, 0,
         64, 560, 90, 0, 46, 82, -1, 0, 64, 4, 18, 26, 64, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 57, 128, 0, 0, 0, 600, 64, 70,
         80, 60, 64, 500, 64, 0, 64, 0, -1, 0, 64, 0, 64, 64, 64, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0 }, { "kit", "analog" }));
-    appendControlVariants (b, InstrumentKind::drumsynth, "DrumSynth Patch Kit", "Kit", { "Level", "Tone", "Osc1 freq", "Osc1 width", "Osc1 decay", "Osc1 level", "Osc2 freq", "Osc2 level", "Click", "Ring mod", "Release", "Send level" });
+    appendControlVariants (b, InstrumentKind::drumsynth, "DrumSynth Patch Kit", "Kit",
+                           { "Tone", "Osc1 freq", "Osc1 width", "Osc1 decay", "Osc2 shape", "Osc2 freq", "Osc2 width", "Osc2 decay", "Click", "Release" },
+                           0, 0.22f, 0.55f);
     return b;
 }
 

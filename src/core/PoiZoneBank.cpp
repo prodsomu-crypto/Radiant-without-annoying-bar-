@@ -315,7 +315,7 @@ std::vector<Preset> poizoneBank()
             t.filter (0, 0.35f + 0.04f * (float) i, 0.08f + 0.015f * (float) (i % 5));
             t.modEnv (0, 0.15f + 0.025f * x, 500 + 60 * i, 1100 + 80 * i, 0.6f, 900 + 70 * i);
             t.amp (500 + 70 * i, 1200 + 90 * i, 0.88f, 700 + 80 * i), t.chorus (0.15f + 0.02f * x, 0.4f, 0.25f + 0.02f * (float) (i % 5));
-            t.gain (0.4f);
+            t.gain (0.2f);
         }));
         b.push_back (make ((std::string ("Factory Mallet Pluck ") + std::to_string (i + 1)).c_str(), "Pluck", { "factory", "pluck", "keys" }, [i, x] (Poi& t) {
             t.oscA (i % 2 == 0, 0.28f + 0.06f * x), t.oscB (false, 12 + (i % 5) * 3, 0.025f * x), t.balance (0.3f + 0.04f * x);
@@ -330,7 +330,7 @@ std::vector<Preset> poizoneBank()
             t.modEnv (0, 0.4f + 0.035f * x, 300 + 180 * i, 400 + 100 * i, 0.15f, 350 + 100 * i);
             t.lfo (i % 6, i % 5, 0.25f + 0.03f * x, 0.4f + 0.45f * (float) i);
             t.amp (120 + 70 * i, 800 + 100 * i, 0.8f, 250 + 60 * i), t.delay (0.29f, 0.43f, 0.2f, 0.2f + 0.02f * x);
-            t.gain (0.43f);
+            t.gain (0.2f);
         }));
     }
     return b;
