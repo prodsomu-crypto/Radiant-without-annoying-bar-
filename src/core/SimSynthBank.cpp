@@ -145,6 +145,56 @@ std::vector<Preset> simSynthBank()
               { fSus, 0.25f + 0.03f * x }, { fRel, 0.4f + 0.035f * x }, { lfoOn, 1 }, { lfoShape, 3 }, { lfoRate, 0.3f + 0.035f * i },
               { lfo1, 0.54f + 0.008f * i }, { att, 0.18f + 0.035f * x }, { dec, 0.5f }, { sus, 0.6f }, { rel, 0.4f } }));
     }
+
+    // Range-safe standalone expansion. Each family spans normalized knob values across its full
+    // legal 0..1 range; discrete wave, switch, LFO-shape and pitch values stay in their valid domains.
+    for (int i = 0; i < 100; ++i)
+    {
+        const float x = (float) i / 99.0f;
+        auto named = [i] (const char* family) {
+            return std::string ("Standalone ") + family + " " + (i < 9 ? "00" : i < 99 ? "0" : "") + std::to_string (i + 1);
+        };
+        auto name = named ("Analog Sub");
+        b.push_back (make (name.c_str(), "Bass", { "factory", "standalone", "sub" },
+            { { wave1, 4 }, { lvl1, 0.68f + 0.25f * x }, { on2, 1 }, { wave2, i % 2 == 0 ? 2.0f : 4.0f },
+              { lvl2, 0.12f + 0.32f * x }, { coarse2, -24.0f * x }, { cutoff, 0.16f + 0.35f * x },
+              { emphasis, 0.08f + 0.48f * x }, { fEnv, 0.5f + 0.42f * x }, { fDec, 0.12f + 0.42f * x },
+              { fSus, 0.04f }, { att, 0.0f }, { dec, 0.24f + 0.42f * x }, { sus, 0.55f + 0.35f * x },
+              { rel, 0.08f + 0.2f * x } }));
+        name = named ("Sync Lead");
+        b.push_back (make (name.c_str(), "Lead", { "factory", "standalone", "sync" },
+            { { wave1, i % 5 }, { shape1, 0.18f + 0.62f * x }, { warm1, i % 3 == 0 ? 1.0f : 0.0f },
+              { on2, 1 }, { wave2, (i / 3) % 5 }, { lvl2, 0.25f + 0.55f * x }, { coarse2, -12.0f + 24.0f * x },
+              { fine2, 0.49f + 0.02f * x }, { cutoff, 0.28f + 0.65f * x }, { emphasis, 0.08f + 0.36f * x },
+              { fEnv, 0.28f + 0.62f * x }, { fDec, 0.18f + 0.5f * x }, { fSus, 0.15f + 0.7f * x },
+              { lfoOn, 1 }, { lfoShape, i % 4 }, { lfoRate, 0.18f + 0.68f * x }, { lfoDelay, 0.04f + 0.42f * x },
+              { lfo1, 0.46f + 0.08f * x }, { att, 0.0f }, { dec, 0.3f + 0.42f * x },
+              { sus, 0.62f + 0.32f * x }, { rel, 0.12f + 0.3f * x }, { chorus, i % 2 } }));
+        name = named ("Slow Bloom");
+        b.push_back (make (name.c_str(), "Pad", { "factory", "standalone", "ambient" },
+            { { wave1, (i / 2) % 5 }, { shape1, 0.16f + 0.58f * x }, { lvl1, 0.42f + 0.4f * x },
+              { warm1, 1 }, { on2, 1 }, { wave2, (i / 3) % 5 }, { shape2, 0.2f + 0.55f * x },
+              { warm2, 1 }, { lvl2, 0.22f + 0.48f * x }, { coarse2, 12 }, { cutoff, 0.25f + 0.55f * x },
+              { att, 0.28f + 0.56f * x }, { dec, 0.5f + 0.42f * x }, { sus, 0.72f + 0.27f * x },
+              { rel, 0.3f + 0.56f * x }, { lfoOn, 1 }, { lfoShape, 2 }, { lfoRate, 0.12f + 0.55f * x },
+              { fLfo, 0.42f + 0.5f * x }, { chorus, 1 } }));
+        name = named ("Mallet Keys");
+        b.push_back (make (name.c_str(), "Keys", { "factory", "standalone", "mallet" },
+            { { wave1, i % 5 }, { shape1, 0.16f + 0.58f * x }, { lvl1, 0.65f + 0.3f * x },
+              { on2, 1 }, { wave2, (i / 2) % 5 }, { lvl2, 0.18f + 0.5f * x }, { coarse2, 12.0f + 12.0f * x },
+              { cutoff, 0.34f + 0.58f * x }, { emphasis, 0.06f + 0.28f * x }, { fEnv, 0.52f + 0.42f * x },
+              { fDec, 0.12f + 0.38f * x }, { fSus, 0.0f }, { att, 0.0f }, { dec, 0.18f + 0.6f * x },
+              { sus, 0.02f }, { rel, 0.16f + 0.28f * x }, { vel, 0.45f + 0.5f * x } }));
+        name = named ("Motion FX");
+        b.push_back (make (name.c_str(), "FX", { "factory", "standalone", "motion" },
+            { { wave1, i % 5 }, { lvl1, 0.4f + 0.5f * x }, { cutoff, 0.08f + 0.82f * x },
+              { emphasis, 0.08f + 0.62f * x }, { band, 0.04f + 0.72f * x }, { fEnv, 0.38f + 0.55f * x },
+              { fAtt, 0.12f + 0.7f * x }, { fDec, 0.18f + 0.72f * x }, { fSus, 0.08f + 0.62f * x },
+              { fRel, 0.2f + 0.62f * x }, { lfoOn, 1 }, { lfoShape, i % 4 }, { lfoRate, 0.18f + 0.7f * x },
+              { lfo1, 0.14f + 0.78f * x }, { att, 0.08f + 0.38f * x }, { dec, 0.28f + 0.55f * x },
+              { sus, 0.38f + 0.58f * x }, { rel, 0.14f + 0.48f * x }, { chorus, i % 2 } }));
+    }
+
     return b;
 }
 } // namespace lynx::banks
