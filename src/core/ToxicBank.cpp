@@ -4,8 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
-#include <string>
 #include <cstring>
 #include <functional>
 
@@ -130,7 +128,7 @@ float vocal (int h) // two formant humps (about "ah" on C3)
     return (std::exp (-std::pow ((f - 5.5f) / 2.2f, 2.0f)) + 0.6f * std::exp (-std::pow ((f - 9.5f) / 2.5f, 2.0f)) + 0.25f / f) / std::sqrt (f);
 }
 
-using Recipe = std::function<void (Tox&)>;
+using Recipe = void (*) (Tox&);
 
 Preset make (const char* name, const char* category, std::vector<std::string> tags, Recipe recipe)
 {
@@ -144,7 +142,7 @@ Preset make (const char* name, const char* category, std::vector<std::string> ta
 
 std::vector<Preset> toxicBank()
 {
-    std::vector<Preset> b = {
+    return {
         make ("Init", "Init", { "init", "sine" }, [] (Tox&) {}),
 
         // --- bass
@@ -391,51 +389,5 @@ std::vector<Preset> toxicBank()
             t.gain (0.45f);
         }),
     };
-    for (int i = 0; i < 10; ++i)
-    {
-        const float x = (float) i / 9.0f;
-        b.push_back (make ((std::string ("Factory Sub Pulse ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "sub", "analog" }, [i, x] (Tox& t) {
-            t.poly (1), t.mono (0.01f + 0.05f * x);
-            t.spectrum (0, i % 2 == 0 ? square : saw);
-            t.op (1), t.semis (1, (i % 5) - 2), t.mix (1, 0.02f + 0.05f * x);
-            t.env (1, 0.001f, 0.12f + 0.16f * x, 0.0f, 0.08f, 0.75f), t.fm (1, 0, 12 + 2 * i);
-            t.filter (1, 0.22f + 0.045f * (float) i, 0.08f + 0.025f * (float) (i % 6));
-            t.master (0.001f, 0.8f + 0.04f * (float) (i % 5), 1.0f, 0.04f + 0.015f * x);
-            t.gain (0.45f + 0.025f * (float) (i % 4));
-        }));
-        b.push_back (make ((std::string ("Factory Reese Drift ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "reese", "detuned" }, [i, x] (Tox& t) {
-            t.poly (1), t.mono (0.025f + 0.05f * x);
-            t.spectrum (0, saw), t.unison (2 + (i % 4), 0.08f + 0.04f * x, 0.35f + 0.06f * x);
-            t.op (1), t.semis (1, (i % 3) * 12 - 12), t.mix (1, 0.08f), t.fm (1, 0, 8 + i * 2);
-            t.filter (1, 0.34f + 0.035f * (float) i, 0.16f + 0.02f * (float) (i % 5));
-            t.drive (0.12f + 0.035f * (float) (i % 6));
-            t.master (0.002f, 1.0f, 1.0f, 0.08f), t.gain (0.38f + 0.015f * (float) (i % 6));
-        }));
-        b.push_back (make ((std::string ("Factory Glass Lead ") + std::to_string (i + 1)).c_str(), "Lead", { "factory", "lead", "bright" }, [i, x] (Tox& t) {
-            t.poly (1), t.mono (0.035f + 0.03f * x);
-            t.spectrum (0, i % 3 == 0 ? square : saw);
-            t.op (1), t.semis (1, 7 + (i % 4) * 5), t.mix (1, 0.02f), t.env (1, 0.003f, 0.35f + 0.1f * x, 0.35f, 0.15f);
-            t.fm (1, 0, 10 + i * 2), t.lfo (1, 0.18f + 0.025f * (float) i), t.lfo2ToPitch (0.04f + 0.012f * x);
-            t.filter (1, 0.58f + 0.03f * x, 0.12f + 0.02f * (float) (i % 5));
-            t.delay (0, 0.24f + 0.03f * x, 0.25f, 0.18f, 3), t.master (0.002f, 1.0f, 1.0f, 0.16f), t.gain (0.46f);
-        }));
-        b.push_back (make ((std::string ("Factory Velvet Pad ") + std::to_string (i + 1)).c_str(), "Pad", { "factory", "pad", "ambient" }, [i, x] (Tox& t) {
-            t.poly (16), t.spectrum (0, i % 2 == 0 ? soft : vocal);
-            t.unison (2 + (i % 5), 0.12f + 0.025f * x, 0.55f + 0.035f * x);
-            t.env (0, 0.22f + 0.055f * (float) i, 1.4f + 0.12f * (float) i, 0.72f, 0.8f + 0.08f * x);
-            t.filter (1, 0.38f + 0.035f * (float) i, 0.08f + 0.015f * (float) (i % 5));
-            t.chorus (0, 0.2f + 0.035f * x, 0.2f, 0.25f), t.reverb (0, 0.28f + 0.03f * x, 0.6f + 0.025f * (float) (i % 6));
-            t.master (0.04f, 1.0f, 1.0f, 0.8f), t.gain (0.38f);
-        }));
-        b.push_back (make ((std::string ("Factory Tine Keys ") + std::to_string (i + 1)).c_str(), "Keys", { "factory", "keys", "fm" }, [i, x] (Tox& t) {
-            t.poly (16), t.fixedPhase (0), t.fixedPhase (1);
-            t.op (1), t.semis (1, 12 + (i % 3) * 7), t.mix (1, 0.0f), t.env (1, 0.001f, 0.45f + 0.1f * x, 0.12f, 0.2f), t.fm (1, 0, 16 + i * 2);
-            t.env (0, 0.001f, 1.0f + 0.18f * (float) i, 0.15f, 0.3f);
-            t.op (2), t.semis (2, 24 + (i % 3) * 7), t.mix (2, 0.15f + 0.025f * x);
-            t.reverb (0, 0.22f + 0.02f * x, 0.45f + 0.035f * (float) (i % 6));
-            t.master (0.002f, 1.0f, 1.0f, 0.5f), t.gain (0.43f);
-        }));
-    }
-    return b;
 }
 } // namespace lynx::banks

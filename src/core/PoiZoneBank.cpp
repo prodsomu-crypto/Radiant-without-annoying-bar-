@@ -5,8 +5,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <functional>
-#include <string>
 
 #include "core/LynxBanks.h"
 #include "core/PoiZone.h"
@@ -85,7 +83,7 @@ struct Poi
     }
 };
 
-using Recipe = std::function<void (Poi&)>;
+using Recipe = void (*) (Poi&);
 
 Preset make (const char* name, const char* category, std::vector<std::string> tags, Recipe recipe)
 {
@@ -99,7 +97,7 @@ Preset make (const char* name, const char* category, std::vector<std::string> ta
 
 std::vector<Preset> poizoneBank()
 {
-    std::vector<Preset> b = {
+    return {
         make ("Init", "Init", { "init", "saw" }, [] (Poi&) {}),
 
         // --- bass
@@ -293,46 +291,5 @@ std::vector<Preset> poizoneBank()
             t.gain (0.55f);
         }),
     };
-    for (int i = 0; i < 10; ++i)
-    {
-        const float x = (float) i / 9.0f;
-        b.push_back (make ((std::string ("Factory Acid Circuit ") + std::to_string (i + 1)).c_str(), "Bass", { "factory", "acid", "mono" }, [i, x] (Poi& t) {
-            t.mono (0.02f + 0.06f * x), t.oscA (false), t.oscB (false, (i % 3) * 12 - 12, 0.02f * (float) i), t.balance (0.25f + 0.04f * (float) i);
-            t.filter (0, 0.18f + 0.05f * (float) i, 0.35f + 0.04f * (float) (i % 6));
-            t.modEnv (0, 0.38f + 0.045f * (float) i, 5, 100 + 24 * i, 0.0f, 40 + 12 * i);
-            t.amp (1, 260 + 35 * i, 0.65f, 40 + 8 * i), t.gain (0.48f + 0.015f * (float) (i % 5));
-        }));
-        b.push_back (make ((std::string ("Factory Voltage Lead ") + std::to_string (i + 1)).c_str(), "Lead", { "factory", "lead", "sync" }, [i, x] (Poi& t) {
-            t.mono (0.015f + 0.025f * x), t.oscA (i % 2 == 0, 0.32f + 0.055f * (float) i), t.oscB (i % 3 == 0, 7 + (i % 4) * 5, 0.02f * (float) i, 0.45f);
-            t.sync (i % 3 == 0), t.balance (0.35f + 0.03f * (float) i), t.filter (0, 0.52f + 0.035f * (float) i, 0.1f + 0.025f * (float) (i % 5));
-            t.lfo (i % 5, i % 5, 0.12f + 0.035f * x, 2.0f + 0.35f * (float) i);
-            t.amp (4, 450 + 40 * i, 0.8f, 90 + 12 * i), t.delay (0.29f, 0.43f, 0.2f + 0.025f * x, 0.15f + 0.02f * (float) (i % 5));
-            t.gain (0.46f);
-        }));
-        b.push_back (make ((std::string ("Factory Airglass Pad ") + std::to_string (i + 1)).c_str(), "Pad", { "factory", "pad", "wide" }, [i, x] (Poi& t) {
-            t.oscA (i % 2 == 0, 0.45f + 0.04f * x), t.oscB (i % 3 == 0, 7 + (i % 4) * 5, 0.05f, 0.55f), t.balance (0.48f);
-            t.unison (1 + (i % 5), 0.12f + 0.025f * x, 0.55f + 0.03f * x);
-            t.filter (0, 0.35f + 0.04f * (float) i, 0.08f + 0.015f * (float) (i % 5));
-            t.modEnv (0, 0.15f + 0.025f * x, 500 + 60 * i, 1100 + 80 * i, 0.6f, 900 + 70 * i);
-            t.amp (500 + 70 * i, 1200 + 90 * i, 0.88f, 700 + 80 * i), t.chorus (0.15f + 0.02f * x, 0.4f, 0.25f + 0.02f * (float) (i % 5));
-            t.gain (0.2f);
-        }));
-        b.push_back (make ((std::string ("Factory Mallet Pluck ") + std::to_string (i + 1)).c_str(), "Pluck", { "factory", "pluck", "keys" }, [i, x] (Poi& t) {
-            t.oscA (i % 2 == 0, 0.28f + 0.06f * x), t.oscB (false, 12 + (i % 5) * 3, 0.025f * x), t.balance (0.3f + 0.04f * x);
-            t.filter (0, 0.25f + 0.05f * (float) i, 0.15f + 0.025f * (float) (i % 5));
-            t.modEnv (1, 0.25f + 0.035f * x, 5, 140 + 20 * i, 0.0f, 70 + 8 * i);
-            t.amp (1, 180 + 45 * i, 0.0f, 100 + 15 * i), t.delay (0.43f, 0.57f, 0.18f, 0.16f + 0.02f * x);
-            t.gain (0.5f);
-        }));
-        b.push_back (make ((std::string ("Factory Signal FX ") + std::to_string (i + 1)).c_str(), "FX", { "factory", "fx", "motion" }, [i, x] (Poi& t) {
-            t.noise (i % 2 == 0 ? 0.35f + 0.055f * x : 0.0f), t.oscA (true, 0.3f + 0.06f * x), t.oscB (false, 12 + i, 0.04f);
-            t.filter (i % 3, 0.18f + 0.07f * x, 0.15f + 0.035f * (float) (i % 6));
-            t.modEnv (0, 0.4f + 0.035f * x, 300 + 180 * i, 400 + 100 * i, 0.15f, 350 + 100 * i);
-            t.lfo (i % 6, i % 5, 0.25f + 0.03f * x, 0.4f + 0.45f * (float) i);
-            t.amp (120 + 70 * i, 800 + 100 * i, 0.8f, 250 + 60 * i), t.delay (0.29f, 0.43f, 0.2f, 0.2f + 0.02f * x);
-            t.gain (0.2f);
-        }));
-    }
-    return b;
 }
 } // namespace lynx::banks
