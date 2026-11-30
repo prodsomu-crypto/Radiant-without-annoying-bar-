@@ -147,6 +147,9 @@ if(ANDROID)
 {
     const auto bounds = getLocalBounds();
     constexpr int cornerResizeHotbox = 40;
+    const bool closeButtonCorner = x >= bounds.getWidth() - cornerResizeHotbox && y < cornerResizeHotbox;
+    if (closeButtonCorner)
+        return false; // Keep the entire top-right target clear for the close button.
     const bool expandedCorner = (x < cornerResizeHotbox && y < cornerResizeHotbox)
                              || (x < cornerResizeHotbox && y >= bounds.getHeight() - cornerResizeHotbox)
                              || (x >= bounds.getWidth() - cornerResizeHotbox && y >= bounds.getHeight() - cornerResizeHotbox);
