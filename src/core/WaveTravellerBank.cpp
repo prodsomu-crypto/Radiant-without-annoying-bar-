@@ -68,24 +68,31 @@ wavetrav::Patch makePatch (int family, int variation, const std::string& name)
 
     if (family == 5)
         patch.mutes = { { true, 0.0f }, { false, 0.25f }, { true, 0.42f }, { false, 0.61f }, { true, 0.78f } };
-    patch.rebuild();
+    // writeState serializes the points, not the derived tables; the loader rebuilds them.
     return patch;
 }
 
-Preset makePreset (const std::string& name, const std::string& category, const std::vector<std::string>& tags,
-                   const wavetrav::Patch& patch)
+void copyPatchSettings (wavetrav::Patch& dest, const wavetrav::Patch& source)
 {
-    auto state = wavetrav::defaultState();
-    for (auto& keyPatch : state.patches)
-        keyPatch = patch;
-    auto bytes = wavetrav::writeState (state);
-    return { name, category, tags, [bytes = std::move (bytes)] (ChannelDef& c) { c.pluginState = bytes; } };
+    // The 4096-point tables are rebuilt by parseState after the preset is loaded. Copy only the compact curve data.
+    dest.speedBeats = source.speedBeats;
+    dest.absSpeed = source.absSpeed;
+    dest.attackMs = source.attackMs;
+    dest.releaseMs = source.releaseMs;
+    dest.start = source.start;
+    dest.end = source.end;
+    dest.splineType = source.splineType;
+    dest.name = source.name;
+    dest.mutes = source.mutes;
+    dest.wave = source.wave;
+    dest.vol = source.vol;
 }
 } // namespace
 
 std::vector<Preset> waveTravellerBank()
 {
     std::vector<Preset> bank;
+    auto state = wavetrav::defaultState();
     struct Family { const char* name; const char* category; const char* tag; };
     static constexpr Family families[] {
         { "Forward Sweep", "Scratch", "forward" },
@@ -102,7 +109,12 @@ std::vector<Preset> waveTravellerBank()
         {
             const auto name = std::string (families[f].name) + " " + (i < 9 ? "0" : "") + std::to_string (i + 1);
             auto patch = makePatch (f, i, name);
-            bank.push_back (makePreset (name, families[f].category, { "factory", "sample", "wavetraveller", families[f].tag }, patch));
+            for (auto& keyPatch : state.patches)
+                copyPatchSettings (keyPatch, patch);
+            auto bytes = wavetrav::writeState (state);
+            bank.push_back ({ name, families[f].category,
+                              { "factory", "sample", "wavetraveller", families[f].tag },
+                              [bytes = std::move (bytes)] (ChannelDef& c) { c.pluginState = bytes; } });
         }
     return bank;
 }
