@@ -5,6 +5,7 @@
 #include "core/BeepMap.h"
 #include "core/EngineLayouts.h"
 #include "core/EngineParams.h"
+#include "core/FlKeys.h"
 #include "core/Granulizer.h"
 #include "core/Kepler.h"
 #include "core/LynxBanks.h"
@@ -41,6 +42,24 @@ TEST (factory_instrument_banks_have_50_plus_new_presets)
 }
 
 
+TEST (advanced_non_drum_instrument_banks_are_populated)
+{
+    using namespace lynx;
+    const InstrumentKind kinds[] = {
+        InstrumentKind::gms, InstrumentKind::morphine, InstrumentKind::ogun,
+        InstrumentKind::kepler, InstrumentKind::keplerExo, InstrumentKind::transistorbass,
+        InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::slayer, InstrumentKind::flkeys
+    };
+    for (const auto kind : kinds)
+    {
+        const auto& bank = banks::bankOf (kind);
+        CHECK (bank.size() >= 32);
+        std::set<std::string> names;
+        for (const auto& preset : bank)
+            CHECK (names.insert (preset.name).second);
+    }
+}
+ 
 TEST (factory_non_drum_synth_banks_have_loadable_states)
 {
     using namespace lynx;

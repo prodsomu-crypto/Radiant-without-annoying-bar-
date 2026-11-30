@@ -175,6 +175,7 @@ add_library(lynx_core STATIC
     src/core/LynxBanks.cpp
     src/core/ThreeOscBank.cpp
     src/core/WaveTravellerBank.cpp
+    src/core/AdvancedSynthBanks.cpp
     src/core/ModelParams.cpp
     src/core/ToxicBank.cpp
     src/core/BeepMapBank.cpp
