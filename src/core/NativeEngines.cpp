@@ -171,6 +171,12 @@ const InstrumentEngine* instrumentEngine (InstrumentKind kind)
     return nullptr;
 }
 
+bool randomisableWithoutFlStudio (InstrumentKind kind) noexcept
+{
+    const auto* engine = instrumentEngine (kind);
+    return engine != nullptr && engine->needs == Needs::nothing;
+}
+
 const EffectEngine* effectEngine (EffectKind kind)
 {
     for (const auto& e : effectEngines())
