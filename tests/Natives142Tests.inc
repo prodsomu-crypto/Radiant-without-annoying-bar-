@@ -104,6 +104,14 @@ TEST (natives142_lists_and_no_fl_installation)
     for (const auto& e : natives::effectEngines())
         CHECK (seen.insert ((int) e.kind).second);
     CHECK (natives::instrumentEngine (InstrumentKind::sytrus) != nullptr && natives::instrumentEngine (InstrumentKind::synth) == nullptr);
+    for (const auto& e : natives::instrumentEngines())
+    {
+        const auto expected = e.kind == InstrumentKind::threeosc || e.kind == InstrumentKind::harmless
+                           || e.kind == InstrumentKind::simsynth || e.kind == InstrumentKind::dx10
+                           || e.kind == InstrumentKind::plucked || e.kind == InstrumentKind::wavetraveller;
+        CHECK (natives::randomisableWithoutFlStudio (e.kind) == expected);
+    }
+    CHECK (! natives::randomisableWithoutFlStudio (InstrumentKind::synth));
     CHECK (natives::effectEngine (EffectKind::newtone) != nullptr && natives::effectEngine (EffectKind::eq) == nullptr);
 
     // without FL: the engines with LYNX's own defaults or a LYNX preset bank (round 168n) are made and play, the
