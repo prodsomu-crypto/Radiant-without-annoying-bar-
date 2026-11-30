@@ -173,6 +173,7 @@ add_library(lynx_core STATIC
     src/core/VoiceShift.cpp
     src/core/NativeEngines.cpp
     src/core/LynxBanks.cpp
+    src/core/AdvancedSynthBanks.cpp
     src/core/ThreeOscBank.cpp
     src/core/WaveTravellerBank.cpp
     src/core/ModelParams.cpp
