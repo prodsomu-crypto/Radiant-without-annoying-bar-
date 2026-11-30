@@ -62,6 +62,15 @@ FlpImportOptions importOptions (const FlAccess& access)
     return options;
 }
 
+// A generated bank is not, by itself, an instrument factory state. The advanced FL banks edit a
+// loaded plugin patch, so only treat a bank as a standalone factory when its first preset actually
+// carries state (or the engine is explicitly designed to start from an empty state).
+bool hasInitialisedInstrumentState (const ChannelDef& channel) noexcept
+{
+    return ! channel.pluginState.empty() || ! channel.modelParams.empty() || ! channel.samplePath.empty()
+        || ! channel.zones.empty();
+}
+
 std::optional<ChannelDef> channelFromPreset (InstrumentKind kind, const InstrumentEngine& engine, const std::string& path, const FlAccess& access)
 {
     const auto bytes = readPreset (path, access);
@@ -299,8 +308,15 @@ bool available (const InstrumentEngine& e, const FlAccess& access)
 {
     if (e.kind == InstrumentKind::boobass)
         return ! booBassDll (access).empty();
-    // an engine with a LYNX preset bank starts from it without FL (round 168n)
-    return e.needs == Needs::nothing || banks::hasBank (e.kind) || ! defaultPresetPath (e.presetFolder, true, access).empty();
+    if (e.needs == Needs::nothing || ! defaultPresetPath (e.presetFolder, true, access).empty())
+        return true;
+
+    // A patch bank that only edits an already-loaded FL state is not enough to create a fresh instrument.
+    // Hide it from the new-instrument picker until a real FL preset/state is available.
+    if (banks::hasBank (e.kind))
+        if (const auto seed = banks::defaultChannel (e.kind, e.name))
+            return hasInitialisedInstrumentState (*seed);
+    return false;
 }
 
 bool available (const EffectEngine& e, const FlAccess& access)
@@ -339,9 +355,11 @@ std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& acce
             return def;
     }
 
-    // without FL: the first preset of LYNX's own bank (round 168n)
+    // without FL: use LYNX's own bank only when its first preset actually seeds a usable state.
+    // Some expanded banks edit FL's existing patch and cannot initialise that proprietary state themselves.
     if (auto def = banks::defaultChannel (kind, engine->name))
-        return def;
+        if (engine->needs == Needs::nothing || hasInitialisedInstrumentState (*def))
+            return def;
 
     if (engine->needs != Needs::nothing)
         return std::nullopt;
