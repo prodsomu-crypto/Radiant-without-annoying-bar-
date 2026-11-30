@@ -4,6 +4,8 @@
 #include <cctype>
 #include <iterator>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <utility>
@@ -351,7 +353,7 @@ std::vector<Preset> booBassBank()
                                   if (channel.instrument != InstrumentKind::boobass || channel.samplePath.empty())
                                       return;
                                   const auto& t = tones[f];
-                                  const float n = ((v % 6) - 2.5f) * 0.035f;
+                                  const float n = ((v % 8) - 3.5f) * 0.028f;
                                   channel.modelParams = {
                                       std::clamp (t.bass + n, 0.0f, 1.0f) * 65535.0f,
                                       std::clamp (t.mid - n * 0.5f, 0.0f, 1.0f) * 65535.0f,
