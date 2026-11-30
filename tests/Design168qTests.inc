@@ -69,6 +69,55 @@ TEST (advanced_non_drum_instrument_banks_are_populated)
 }
  
 
+TEST (advanced_non_drum_preset_banks_modify_loaded_instrument_state)
+{
+    using namespace lynx;
+    if (realFlpDir.empty())
+        return; // These banks edit the actual saved state and some engines require FL's installed sample/DLL data.
+
+    const auto access = natives142::flAccess();
+    const InstrumentKind kinds[] = {
+        InstrumentKind::sytrus, InstrumentKind::harmor, InstrumentKind::gms, InstrumentKind::morphine,
+        InstrumentKind::ogun, InstrumentKind::kepler, InstrumentKind::keplerExo, InstrumentKind::transistorbass,
+        InstrumentKind::boobass, InstrumentKind::minisynth, InstrumentKind::sawer, InstrumentKind::flkeys,
+        InstrumentKind::slayer
+    };
+
+    for (const auto kind : kinds)
+    {
+        const auto base = natives::makeChannel (kind, access);
+        if (! base)
+            continue;
+        if (base->pluginState.empty() && base->modelParams.empty() && base->samplePath.empty())
+            continue; // No usable installation state for this engine on this test machine.
+
+        const auto& bank = banks::bankOf (kind);
+        CHECK (bank.size() >= 500);
+        for (const auto& preset : bank)
+        {
+            auto channel = *base;
+            preset.apply (channel);
+            const bool changed = channel.pluginState != base->pluginState
+                              || channel.modelParams != base->modelParams
+                              || channel.samplePath != base->samplePath;
+            CHECK (changed);
+        }
+    }
+}
+
+TEST (native_randomise_support_covers_all_fl_independent_instruments)
+{
+    using namespace lynx;
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::threeosc));
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::harmless));
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::simsynth));
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::dx10));
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::plucked));
+    CHECK (natives::randomisableWithoutFlStudio (InstrumentKind::wavetraveller));
+    CHECK_FALSE (natives::randomisableWithoutFlStudio (InstrumentKind::gms));
+    CHECK_FALSE (natives::randomisableWithoutFlStudio (InstrumentKind::sytrus));
+}
+
 TEST (sytrus_harmor_factory_variations_keep_the_loaded_state_valid)
 {
     using namespace lynx;
