@@ -182,6 +182,59 @@ std::vector<Preset> dx10Bank()
         d.wave = 0.15f + 0.05f * x, d.vib = 0.12f + 0.03f * x, d.thru = 0.25f;
         b.push_back (make ((std::string ("Factory Metallic FX ") + std::to_string (i + 1)).c_str(), "FX", { "factory", "fm", "texture" }, d));
     }
+
+    // Five standalone factory families with 100 bounded variations each. All DX10 controls are
+    // normalized 0..1; modulator ratios and octave offsets remain within the engine's supported ranges.
+    for (int i = 0; i < 100; ++i)
+    {
+        const float x = (float) i / 99.0f;
+        auto named = [i] (const char* family) {
+            return std::string ("Standalone ") + family + " " + (i < 9 ? "00" : i < 99 ? "0" : "") + std::to_string (i + 1);
+        };
+        auto name = named ("FM Sub");
+        Dx d;
+        d.octave = -1; d.dec = 0.3f + 0.42f * x; d.rel = 0.08f + 0.22f * x;
+        d.m1coarse = coarseFor (1 + i % 6); d.m1fine = i % 2 ? third : 0.04f;
+        d.m1init = 0.32f + 0.48f * x; d.m1time = 0.18f + 0.48f * x; d.m1sus = 0.04f + 0.18f * x; d.m1vel = 0.2f + 0.65f * x;
+        d.m2coarse = coarseFor (1 + i % 5); d.m2init = 0.04f + 0.2f * x; d.m2time = 0.2f + 0.38f * x;
+        d.m2sus = 0.0f; d.m2vel = 0.3f + 0.5f * x; d.wave = 0.02f + 0.2f * x;
+        b.push_back (make (name.c_str(), "Bass", { "factory", "standalone", "fm" }, d));
+
+        name = named ("Sync Lead"); d = Dx {};
+        d.att = 0.0f + 0.06f * x; d.dec = 0.35f + 0.4f * x; d.rel = 0.14f + 0.28f * x;
+        d.m1coarse = coarseFor (1 + i % 7); d.m1fine = i % 3 == 0 ? half : third;
+        d.m1init = 0.18f + 0.58f * x; d.m1time = 0.2f + 0.5f * x; d.m1sus = 0.1f + 0.48f * x; d.m1vel = 0.3f + 0.6f * x;
+        d.m2coarse = coarseFor (1 + i % 9); d.m2fine = i % 2 ? 0.03f : 0.57f;
+        d.m2init = 0.04f + 0.3f * x; d.m2time = 0.2f + 0.5f * x; d.m2sus = 0.05f + 0.3f * x;
+        d.vib = 0.04f + 0.48f * x; d.wave = 0.08f + 0.48f * x; d.lfo = 0.12f + 0.72f * x;
+        b.push_back (make (name.c_str(), "Lead", { "factory", "standalone", "fm" }, d));
+
+        name = named ("FM Cloud"); d = Dx {};
+        d.att = 0.28f + 0.5f * x; d.dec = 0.72f + 0.28f * x; d.rel = 0.42f + 0.52f * x;
+        d.m1coarse = coarseFor (1 + i % 8); d.m1fine = i % 3 == 0 ? half : 0.0f;
+        d.m1init = 0.04f + 0.32f * x; d.m1time = 0.55f + 0.4f * x; d.m1sus = 0.08f + 0.45f * x; d.m1vel = 0.1f + 0.55f * x;
+        d.m2coarse = coarseFor (1 + i % 6); d.m2init = 0.04f + 0.2f * x; d.m2time = 0.5f + 0.45f * x;
+        d.m2sus = 0.06f + 0.24f * x; d.vib = 0.04f + 0.38f * x; d.thru = 0.08f + 0.45f * x; d.lfo = 0.12f + 0.72f * x;
+        b.push_back (make (name.c_str(), "Pad", { "factory", "standalone", "fm" }, d));
+
+        name = named ("Tine Pluck"); d = Dx {};
+        d.dec = 0.22f + 0.62f * x; d.rel = 0.12f + 0.36f * x;
+        d.m1coarse = coarseFor (2 + i % 8); d.m1fine = i % 2 ? twoThirds : third;
+        d.m1init = 0.28f + 0.55f * x; d.m1time = 0.16f + 0.55f * x; d.m1sus = 0.0f; d.m1vel = 0.3f + 0.6f * x;
+        d.m2coarse = coarseFor (1 + i % 5); d.m2init = 0.04f + 0.22f * x; d.m2time = 0.2f + 0.4f * x;
+        d.m2sus = 0.0f; d.wave = 0.04f + 0.44f * x; d.thru = 0.0f + 0.28f * x;
+        b.push_back (make (name.c_str(), "Pluck", { "factory", "standalone", "fm" }, d));
+
+        name = named ("Metallic Texture"); d = Dx {};
+        d.att = 0.04f + 0.16f * x; d.dec = 0.55f + 0.4f * x; d.rel = 0.32f + 0.52f * x;
+        d.m1coarse = coarseFor (3 + i % 9); d.m1fine = i % 2 ? half : 0.04f;
+        d.m1init = 0.08f + 0.72f * x; d.m1time = 0.25f + 0.68f * x; d.m1sus = 0.05f + 0.25f * x; d.m1vel = 0.2f + 0.7f * x;
+        d.m2coarse = coarseFor (2 + i % 10); d.m2fine = i % 3 == 0 ? twoThirds : third;
+        d.m2init = 0.06f + 0.36f * x; d.m2time = 0.25f + 0.55f * x; d.m2sus = 0.04f + 0.32f * x;
+        d.wave = 0.08f + 0.58f * x; d.vib = 0.12f + 0.62f * x; d.thru = 0.08f + 0.5f * x; d.lfo = 0.18f + 0.72f * x;
+        b.push_back (make (name.c_str(), "FX", { "factory", "standalone", "fm" }, d));
+    }
+
     return b;
 }
 } // namespace lynx::banks
