@@ -36,6 +36,7 @@ public final class NativeBridge {
     public static native void saveCurrentProject();
     public static native void saveCurrentProjectAs();
     public static native int takeAndroidStorageAction();
+    public static native void deliverAndroidSlayerEngineFile(String path, String error);
     public static native String getAndroidMissingFilesTargets();
     public static native String getAndroidMissingFileTarget();
     public static native void deliverAndroidMissingFile(String savedPath, String localPath, String error);
