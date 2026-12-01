@@ -1788,8 +1788,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             else if (name == "fl slayer")
             {
                 // FL's engine from the raw state (REA_rodada68) with the recorded pick excitations, chord and glide tables
-                // read at run time from the user's own Slayer_Engine.dll. On Android there is no FL installation to
-                // resolve %FLStudioFactoryData%, so offer the DLL through the existing Missing files picker.
+                // read at run time from Slayer_Engine.dll. On Android the channel editor asks for it only when the
+                // user opens Slayer, then retains the selected file in app-private storage.
                 constexpr const char* slayerDllFlPath =
                     "%FLStudioFactoryData%\\Plugins\\Fruity\\Generators\\FL Slayer\\Slayer_Engine.dll";
                 auto dll = resolveFlPath (slayerDllFlPath, options.roots);
