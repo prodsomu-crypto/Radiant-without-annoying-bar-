@@ -4,6 +4,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include <array>
 #include <cmath>
 #include <map>
 
@@ -1398,10 +1399,24 @@ public:
 
         // curves: each band (its own colour, faint), the dynamic span, then the sum
         const auto columns = juce::jmax (64, (int) plot.getWidth() / 2);
-        std::vector<double> freqs ((std::size_t) columns + 1), sum ((std::size_t) columns + 1, outputDb (fx.params[(std::size_t) outputParam])), band ((std::size_t) columns + 1),
-            span ((std::size_t) columns + 1);
+        // Reuse graph work buffers between paints; these were previously heap-allocated on
+        // every repaint, including every analyser frame.
+        auto& freqs = graphFrequencies;
+        auto& sum = graphSum;
+        auto& band = graphBand;
+        freqs.resize ((std::size_t) columns + 1);
+        sum.assign ((std::size_t) columns + 1, outputDb (fx.params[(std::size_t) outputParam]));
+        band.resize ((std::size_t) columns + 1);
+        // Frequencies are logarithmically spaced, so one pow followed by multiplies replaces
+        // a pow for every graph point.
+        const auto frequencyStep = std::pow (maxHz / minHz, 1.0 / (double) columns);
+        auto frequency = minHz;
         for (int i = 0; i <= columns; ++i)
-            freqs[(std::size_t) i] = hzForX (plot.getX() + plot.getWidth() * (float) i / (float) columns);
+        {
+            freqs[(std::size_t) i] = frequency;
+            frequency *= frequencyStep;
+        }
+        freqs.back() = maxHz;
         const auto sr = displayRate();
         const auto solo = soloBand (fx.params[(std::size_t) soloParam]);
         g.saveState();
@@ -1435,7 +1450,10 @@ public:
             }
             if (dyn) // the range the band can move through: static curve ↔ static + range
             {
-                std::vector<double> lo ((std::size_t) columns + 1), hi ((std::size_t) columns + 1);
+                auto& lo = graphLo;
+                auto& hi = graphHi;
+                lo.resize ((std::size_t) columns + 1);
+                hi.resize ((std::size_t) columns + 1);
                 bandCurveDb (fx.params, b, sr, freqs.data(), columns + 1, lo.data(), 0.0);
                 bandCurveDb (fx.params, b, sr, freqs.data(), columns + 1, hi.data(), rangeDb_ (b));
                 juce::Path area2;
@@ -1741,7 +1759,23 @@ private:
     // staircase in the lows), above it the band's strongest bin is kept (a tone reads its true level); then a light
     // smoothing across neighbours and a short rise (≈ 3 frames) instead of jumping to every frame's value: no flicker.
     static constexpr int specPoints = 480;
-    static double specHz (int i) { return minHz * std::pow (maxHz / minHz, (double) i / (double) (specPoints - 1)); }
+    static const std::array<double, specPoints>& specFrequencyTable()
+    {
+        static const auto frequencies = [] {
+            std::array<double, specPoints> values {};
+            const auto step = std::pow (maxHz / minHz, 1.0 / (double) (specPoints - 1));
+            auto frequency = minHz;
+            for (int i = 0; i < specPoints; ++i)
+            {
+                values[(std::size_t) i] = frequency;
+                frequency *= step;
+            }
+            values.back() = maxHz;
+            return values;
+        }();
+        return frequencies;
+    }
+    static double specHz (int i) { return specFrequencyTable()[(std::size_t) i]; }
 
     void updateSpectrum()
     {
@@ -1781,7 +1815,7 @@ private:
         const auto sr = displayRate();
         const bool side = tap.sideOn.load (std::memory_order_relaxed) && hasTarget(); // round 166f: the comparative target
         if ((int) specSide.size() != columns) specSide.assign ((std::size_t) columns, (float) specFloor());
-        std::vector<float> fresh ((std::size_t) columns);
+        std::array<float, columns> fresh {};
         for (int which = 0; which < (side ? 3 : 2); ++which)
         {
             auto& ring = which == 0 ? tap.pre : which == 1 ? tap.post : tap.side;
@@ -1873,6 +1907,8 @@ private:
     ui::ValueDrag valueDrag;
     juce::dsp::FFT fft;
     std::vector<float> fftData, window, specPre, specPost, specSide;
+    // Paint-only scratch storage: kept as members to retain capacity between frames.
+    std::vector<double> graphFrequencies, graphSum, graphBand, graphLo, graphHi;
     std::uint32_t lastWritten = 0;
 };
 

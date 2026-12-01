@@ -98,16 +98,21 @@ void drawParametricEqCurve (juce::Graphics& g, juce::Rectangle<float> area, cons
     // curve
     juce::Path curve;
     const auto steps = juce::jmax (32, (int) area.getWidth() / 2);
+    // The graph's x axis is logarithmic. Walk its frequencies multiplicatively instead of
+    // evaluating log/pow in hzForX() for every sample of every repaint.
+    const auto hzStep = std::pow (maxHz / minHz, 1.0 / (double) steps);
+    auto hz = minHz;
 
     for (int i = 0; i <= steps; ++i)
     {
         const auto x = area.getX() + area.getWidth() * (float) i / (float) steps;
-        const auto y = yForDb (area, peq::responseDb (params, sampleRate, hzForX (area, x)), rangeDb);
+        const auto y = yForDb (area, peq::responseDb (params, sampleRate, hz), rangeDb);
 
         if (i == 0)
             curve.startNewSubPath (x, y);
         else
             curve.lineTo (x, y);
+        hz *= hzStep;
     }
 
     auto fill = curve;
