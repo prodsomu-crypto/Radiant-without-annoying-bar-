@@ -1788,10 +1788,19 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             else if (name == "fl slayer")
             {
                 // FL's engine from the raw state (REA_rodada68) with the recorded pick excitations, chord and glide tables
-                // read at run time from the user's own Slayer_Engine.dll; there is no conversion to fall back to (state or
-                // DLL not usable: the channel stays unsupported)
-                const auto dll = resolveFlPath ("%FLStudioFactoryData%\\Plugins\\Fruity\\Generators\\FL Slayer\\Slayer_Engine.dll", options.roots);
-                if (slayerStateUsable (c.pluginState) && ! dll.empty() && options.fileExists && options.fileExists (dll) && slayerDllUsable (dll))
+                // read at run time from the user's own Slayer_Engine.dll. On Android there is no FL installation to
+                // resolve %FLStudioFactoryData%, so offer the DLL through the existing Missing files picker.
+                constexpr const char* slayerDllFlPath =
+                    "%FLStudioFactoryData%\\Plugins\\Fruity\\Generators\\FL Slayer\\Slayer_Engine.dll";
+                auto dll = resolveFlPath (slayerDllFlPath, options.roots);
+                if (dll.empty())
+                    dll = slayerDllFlPath;
+                if (const auto chosen = relocatedPath (options.relocations, dll);
+                    ! chosen.empty() && options.fileExists && options.fileExists (chosen))
+                    dll = chosen;
+
+                const bool dllExists = options.fileExists && options.fileExists (dll);
+                if (slayerStateUsable (c.pluginState) && dllExists && slayerDllUsable (dll))
                 {
                     def.instrument = InstrumentKind::slayer;
                     def.pluginState = c.pluginState;
@@ -1800,6 +1809,12 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     // bend (ProcessEvent 4, REA_rodada79 §2.2)
                     def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
                     adoptedFromPlugin = true;
+                }
+                else if (slayerStateUsable (c.pluginState) && ! dllExists && options.report != nullptr)
+                {
+                    // The Android Missing files picker can select the user's own DLL; re-import then validates its
+                    // exact PE image hash before allowing the instrument to render.
+                    addMissingFile (options.report->missingFiles, dll, "FL Slayer");
                 }
             }
             else if (name == "fruity video player")
