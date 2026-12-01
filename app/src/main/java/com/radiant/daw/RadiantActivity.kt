@@ -582,6 +582,8 @@ private fun RadiantApp() {
                         }
                         destination.absolutePath
                     }
+                    projectPreferences.edit().putString("slayer_engine_path", enginePath).apply()
+                    NativeBridge.setAndroidSlayerEngineCachePath(enginePath)
                     NativeBridge.deliverAndroidSlayerEngineFile(enginePath, "")
                     snackbarHostState.showSnackbar("Slayer engine copied into Radiant's private storage.")
                 } catch (error: Exception) {
@@ -673,6 +675,9 @@ private fun RadiantApp() {
     val singlePanel = !expanded
 
     LaunchedEffect(context.applicationContext) {
+        NativeBridge.setAndroidSlayerEngineCachePath(
+            projectPreferences.getString("slayer_engine_path", "") ?: ""
+        )
         var serviceRequested = false
         var serviceRequestedForPlayback = false
         var serviceRequestedForRecording = false
