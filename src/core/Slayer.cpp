@@ -27,6 +27,8 @@ namespace lynx
 namespace
 {
 using ld = long double;
+std::mutex defaultDllPathMutex;
+std::string defaultDllPath;
 
 // ------------------------------------------------------------------------------------------------ x87 (§2.1)
 // The engine runs on the x87 with 64-bit precision; processReplacing switches to truncating rounding for its whole
@@ -2623,6 +2625,18 @@ std::vector<int> slayerStateParams (const std::vector<std::uint8_t>& state)
 int slayerParamMax (int index) noexcept { return index >= 0 && index < 29 ? paramMax[index] : 1; }
 
 bool slayerDllUsable (const std::string& path) { return loadDll (path) != nullptr; }
+
+void setSlayerDefaultDllPath (const std::string& path)
+{
+    std::lock_guard<std::mutex> lock (defaultDllPathMutex);
+    defaultDllPath = path;
+}
+
+std::string slayerDefaultDllPath()
+{
+    std::lock_guard<std::mutex> lock (defaultDllPathMutex);
+    return defaultDllPath;
+}
 
 std::unique_ptr<Instrument> makeSlayerInstrument() { return std::make_unique<SlayerInstrument>(); }
 
