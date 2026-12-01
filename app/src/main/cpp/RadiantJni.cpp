@@ -8,6 +8,7 @@
 #include "ui/MainComponent.h"
 #include "ui/MissingFilesDialog.h"
 #include "ui/ChannelSettings.h"
+#include "core/Slayer.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/Theme.h"
 #include "ui/ThemeSettings.h"
@@ -466,4 +467,10 @@ Java_com_radiant_daw_NativeBridge_deliverAndroidSlayerEngineFile(JNIEnv* env, jc
     const auto p = stringFromJava (env, path).toStdString();
     const auto e = stringFromJava (env, error).toStdString();
     juce::MessageManager::callAsync ([p, e] { lynx::deliverAndroidSlayerEngineFile (p, e); });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_radiant_daw_NativeBridge_setAndroidSlayerEngineCachePath(JNIEnv* env, jclass, jstring path)
+{
+    lynx::setSlayerDefaultDllPath (stringFromJava (env, path).toStdString());
 }
