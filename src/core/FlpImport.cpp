@@ -1801,8 +1801,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
 
                 const bool dllExists = options.fileExists && options.fileExists (dll);
                 const bool dllUsable = dllExists && slayerDllUsable (dll);
-                if (slayerStateUsable (c.pluginState) && dllUsable)
+                if (slayerStateUsable (c.pluginState))
                 {
+                    // Keep the native Slayer channel even when its data DLL is not present yet. On Android the
+                    // channel editor requests the file on demand and caches it privately; it must not degrade to
+                    // a generic synth just because the user has not selected the engine data yet.
                     def.instrument = InstrumentKind::slayer;
                     def.pluginState = c.pluginState;
                     def.samplePath = dll;
@@ -1810,12 +1813,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     // bend (ProcessEvent 4, REA_rodada79 §2.2)
                     def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
                     adoptedFromPlugin = true;
-                }
-                else if (slayerStateUsable (c.pluginState) && ! dllUsable && options.report != nullptr)
-                {
-                    // The Android Missing files picker can select the user's own DLL; re-import then validates its
-                    // exact PE image hash before allowing the instrument to render. A wrong DLL stays replaceable.
-                    addMissingFile (options.report->missingFiles, dll, "FL Slayer");
+                    if (! dllUsable && options.report != nullptr)
+                        addMissingFile (options.report->missingFiles, dll, "FL Slayer");
                 }
             }
             else if (name == "fruity video player")
