@@ -1798,6 +1798,13 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 if (const auto chosen = relocatedPath (options.relocations, dll);
                     ! chosen.empty() && options.fileExists && options.fileExists (chosen))
                     dll = chosen;
+                // Android's cached, previously selected engine is reused for every later FLP import.
+                if ((! options.fileExists || ! options.fileExists (dll) || ! slayerDllUsable (dll)))
+                {
+                    const auto cached = slayerDefaultDllPath();
+                    if (! cached.empty() && options.fileExists && options.fileExists (cached) && slayerDllUsable (cached))
+                        dll = cached;
+                }
 
                 if (slayerStateUsable (c.pluginState))
                 {
