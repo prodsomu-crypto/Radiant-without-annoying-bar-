@@ -7,6 +7,7 @@
 #include "engine/AudioEngine.h" 
 #include "ui/MainComponent.h"
 #include "ui/MissingFilesDialog.h"
+#include "ui/ChannelSettings.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/Theme.h"
 #include "ui/ThemeSettings.h"
@@ -236,6 +237,8 @@ Java_com_radiant_daw_NativeBridge_takeAndroidStorageAction(JNIEnv*, jclass)
 {
     if (soundFontPickRequested.exchange (false))
         return 4;
+    if (lynx::takeAndroidSlayerEngineFileRequest())
+        return 9;
     if (const auto missingAction = lynx::takeAndroidMissingFilesAction(); missingAction != 0)
         return missingAction;
     return mainComponent != nullptr ? mainComponent->takeAndroidStorageAction() : 0;
@@ -455,4 +458,12 @@ Java_com_radiant_daw_NativeBridge_saveSettingsNow(JNIEnv*, jclass)
 {
     if (mainComponent != nullptr)
         mainComponent->saveSettingsFromAndroid();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_radiant_daw_NativeBridge_deliverAndroidSlayerEngineFile(JNIEnv* env, jclass, jstring path, jstring error)
+{
+    const auto p = stringFromJava (env, path).toStdString();
+    const auto e = stringFromJava (env, error).toStdString();
+    juce::MessageManager::callAsync ([p, e] { lynx::deliverAndroidSlayerEngineFile (p, e); });
 }
