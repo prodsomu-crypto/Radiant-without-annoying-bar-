@@ -6,6 +6,10 @@
 
 namespace lynx
 {
+// Android FL Slayer engine picker bridge; selected DLLs are cached in app-private storage.
+void requestAndroidSlayerEngineFile (std::function<void (const std::string&, const std::string&)> onPicked);
+bool takeAndroidSlayerEngineFileRequest() noexcept;
+void deliverAndroidSlayerEngineFile (const std::string& path, const std::string& error);
 // Sampler settings window for a channel (pitch, attack, release, reverse,
 // "cut itself"), like FL's Channel settings. One window per channel.
 void openChannelSettings (AudioEngine& engine, int channel);
