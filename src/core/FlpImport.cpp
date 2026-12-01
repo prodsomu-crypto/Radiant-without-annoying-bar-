@@ -1799,8 +1799,6 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     ! chosen.empty() && options.fileExists && options.fileExists (chosen))
                     dll = chosen;
 
-                const bool dllExists = options.fileExists && options.fileExists (dll);
-                const bool dllUsable = dllExists && slayerDllUsable (dll);
                 if (slayerStateUsable (c.pluginState))
                 {
                     // Keep the native Slayer channel even when its data DLL is not present yet. On Android the
@@ -1813,8 +1811,6 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     // bend (ProcessEvent 4, REA_rodada79 §2.2)
                     def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
                     adoptedFromPlugin = true;
-                    if (! dllUsable && options.report != nullptr)
-                        addMissingFile (options.report->missingFiles, dll, "FL Slayer");
                 }
             }
             else if (name == "fruity video player")
