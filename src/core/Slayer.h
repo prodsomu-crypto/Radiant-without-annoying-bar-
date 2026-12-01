@@ -38,6 +38,9 @@ bool slayerStateUsable (const std::vector<std::uint8_t>& state);
 
 // true when `path` is the analysed build of FL Slayer's Slayer_Engine.dll
 bool slayerDllUsable (const std::string& path);
+// Android's last validated private copy, reused when importing later FLP projects.
+void setSlayerDefaultDllPath (const std::string& path);
+std::string slayerDefaultDllPath();
 
 // The 29 parameters of a state as integers (control ranges: see slayerParamMax); empty if unusable
 std::vector<int> slayerStateParams (const std::vector<std::uint8_t>& state);
