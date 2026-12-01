@@ -582,6 +582,9 @@ private fun RadiantApp() {
                         }
                         destination.absolutePath
                     }
+                    if (!NativeBridge.isAndroidSlayerEngineDllUsable(enginePath)) {
+                        throw IOException("That file is not a compatible Slayer_Engine.dll.")
+                    }
                     projectPreferences.edit().putString("slayer_engine_path", enginePath).apply()
                     NativeBridge.setAndroidSlayerEngineCachePath(enginePath)
                     NativeBridge.deliverAndroidSlayerEngineFile(enginePath, "")
