@@ -562,8 +562,12 @@ private fun RadiantApp() {
                         val directory = File(context.filesDir, "imported-engines").apply {
                             if (!exists() && !mkdirs()) throw IOException("Could not create Radiant's engine folder.")
                         }
-                        val destination = File(directory, "Slayer_Engine.dll")
-                        val temporary = File(directory, "Slayer_Engine.dll.pending")
+                        val sourceKey = MessageDigest.getInstance("SHA-256")
+                            .digest(uri.toString().toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                        val destination = File(directory, "Slayer_Engine-${sourceKey.take(16)}.dll")
+                        if (destination.isFile && destination.length() > 0L) return@withContext destination.absolutePath
+                        val temporary = File(directory, "${destination.name}.pending")
                         context.contentResolver.openInputStream(uri)?.use { input ->
                             FileOutputStream(temporary).use { output -> input.copyTo(output) }
                         } ?: throw IOException("Android could not read the selected DLL.")
