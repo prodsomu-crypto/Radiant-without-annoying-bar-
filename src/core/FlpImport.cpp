@@ -1800,7 +1800,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     dll = chosen;
 
                 const bool dllExists = options.fileExists && options.fileExists (dll);
-                if (slayerStateUsable (c.pluginState) && dllExists && slayerDllUsable (dll))
+                const bool dllUsable = dllExists && slayerDllUsable (dll);
+                if (slayerStateUsable (c.pluginState) && dllUsable)
                 {
                     def.instrument = InstrumentKind::slayer;
                     def.pluginState = c.pluginState;
@@ -1810,10 +1811,10 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
                     adoptedFromPlugin = true;
                 }
-                else if (slayerStateUsable (c.pluginState) && ! dllExists && options.report != nullptr)
+                else if (slayerStateUsable (c.pluginState) && ! dllUsable && options.report != nullptr)
                 {
                     // The Android Missing files picker can select the user's own DLL; re-import then validates its
-                    // exact PE image hash before allowing the instrument to render.
+                    // exact PE image hash before allowing the instrument to render. A wrong DLL stays replaceable.
                     addMissingFile (options.report->missingFiles, dll, "FL Slayer");
                 }
             }
