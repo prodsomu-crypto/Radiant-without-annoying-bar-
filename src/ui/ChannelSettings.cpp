@@ -1199,6 +1199,7 @@ public:
                                                                 tr ("That file is not a compatible Slayer_Engine.dll."));
                         return;
                     }
+                    setSlayerDefaultDllPath (path);
                     channel.edit (*enginePtr, [path] (ChannelDef& d) { d.samplePath = path; });
                 });
             };
