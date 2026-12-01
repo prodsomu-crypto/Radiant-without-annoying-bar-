@@ -474,3 +474,9 @@ Java_com_radiant_daw_NativeBridge_setAndroidSlayerEngineCachePath(JNIEnv* env, j
 {
     lynx::setSlayerDefaultDllPath (stringFromJava (env, path).toStdString());
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_radiant_daw_NativeBridge_isAndroidSlayerEngineDllUsable(JNIEnv* env, jclass, jstring path)
+{
+    return lynx::slayerDllUsable (stringFromJava (env, path).toStdString()) ? JNI_TRUE : JNI_FALSE;
+}
