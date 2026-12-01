@@ -158,9 +158,9 @@ public:
             if (auto* times = engine.getProcessTimes(); times != nullptr && levelKey() < times->levelWanted.size())
                 times->levelWanted[levelKey()].fetch_add (1, std::memory_order_relaxed);
         if (! node.locate)
-            startTimerHz (30); // live displays, and the controls following their automation (cheap while nothing moves)
+            startTimerHz (skin::reducedEffects() ? 24 : 30); // reduced-effects mode lowers UI polling without touching audio
         else if (liveDisplays)
-            startTimerHz (30);
+            startTimerHz (skin::reducedEffects() ? 24 : 30);
         // round 170k2: never narrower than its header needs to show the whole name (the body keeps its scale)
         setSize (juce::jmax ((int) std::ceil ((float) l.width * initialScale), minimumWidth()),
                  (int) std::ceil ((float) l.height * initialScale + headerHeight + footerHeight()));

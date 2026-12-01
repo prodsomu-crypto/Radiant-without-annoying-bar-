@@ -85,7 +85,13 @@ juce::Colour accentForInstrument (const juce::String& name)
 
 namespace
 {
+#if JUCE_ANDROID
+// Android plugin editors default to the low-overhead drawing path. Users can still turn
+// Reduced effects off in settings, but the default avoids multi-pass glow work on phones.
+bool reduced = true;
+#else
 bool reduced = false;
+#endif
 Style currentStyle = Style::glow;
 Art currentArt = Art::none;
 bool motion = true;

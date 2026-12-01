@@ -343,7 +343,7 @@ public:
     {
         setOpaque (true);
         meter.prepare (48000.0);
-        startTimerHz (40);
+        startTimerHz (skin::reducedEffects() ? 24 : 40);
     }
 
     std::function<void (wc::Mode)> onModePicked;
@@ -1573,7 +1573,7 @@ public:
     ScenePreview (TapFeed& f, std::function<const scene::Scene&()> s, bool fullScreen = false) : feed (f), sceneOf (std::move (s)), full (fullScreen)
     {
         setOpaque (true);
-        startTimerHz (fullScreen ? 60 : 30);
+        startTimerHz (skin::reducedEffects() ? 24 : (fullScreen ? 60 : 30));
         lastMs = juce::Time::getMillisecondCounterHiRes();
     }
 

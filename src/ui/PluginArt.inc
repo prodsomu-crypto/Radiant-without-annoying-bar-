@@ -494,7 +494,8 @@ inline bool well (juce::Graphics& g, Rectangle<float> a, float corner, Colour gl
     {
         g.saveState();
         g.reduceClipRegion (a.toNearestInt());
-        bloom (g, { a.getCentreX(), a.getBottom() }, a.getWidth() * 0.55f, p.accent, 0.12f);
+        if (! reduced)
+            bloom (g, { a.getCentreX(), a.getBottom() }, a.getWidth() * 0.55f, p.accent, 0.12f);
         g.restoreState();
     }
     const auto sh = juce::jmin (8.0f, a.getHeight() * 0.3f);

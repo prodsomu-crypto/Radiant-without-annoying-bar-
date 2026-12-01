@@ -894,7 +894,7 @@ inline void glowStroke (juce::Graphics& g, const juce::Path& p, Colour c, float 
         }
         g.setColour (n);
         g.strokePath (p, roundStroke (thickness * 1.4f));
-        if (glow > 0.0f) { g.setColour (Colours::white.withAlpha (0.85f * glow)); g.strokePath (p, roundStroke (thickness * 0.5f)); }
+        if (glow > 0.0f && ! reduced) { g.setColour (Colours::white.withAlpha (0.85f * glow)); g.strokePath (p, roundStroke (thickness * 0.5f)); }
         return;
     }
     if (s == Style::hardware) // a phosphor trace
@@ -904,10 +904,13 @@ inline void glowStroke (juce::Graphics& g, const juce::Path& p, Colour c, float 
         g.strokePath (p, roundStroke (thickness));
         return;
     }
-    g.setColour (Colours::black.withAlpha (0.25f));
-    g.strokePath (p, roundStroke (thickness * 1.6f), juce::AffineTransform::translation (0.0f, 2.0f));
+    if (! reduced)
+    {
+        g.setColour (Colours::black.withAlpha (0.25f));
+        g.strokePath (p, roundStroke (thickness * 1.6f), juce::AffineTransform::translation (0.0f, 2.0f));
+    }
     g.setColour (c.brighter (0.15f));
-    g.strokePath (p, roundStroke (thickness * 1.6f));
+    g.strokePath (p, roundStroke (thickness * (reduced ? 1.0f : 1.6f)));
 }
 
 inline void valuePlate (juce::Graphics& g, Rectangle<float> r, float corner, Style s)
