@@ -552,6 +552,42 @@ private fun RadiantApp() {
         }
     }
 
+    val slayerEngineFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            NativeBridge.deliverAndroidSlayerEngineFile("", "")
+        } else {
+            scope.launch {
+                try {
+                    val enginePath = withContext(Dispatchers.IO) {
+                        val directory = File(context.filesDir, "imported-engines").apply {
+                            if (!exists() && !mkdirs()) throw IOException("Could not create Radiant's engine folder.")
+                        }
+                        val destination = File(directory, "Slayer_Engine.dll")
+                        val temporary = File(directory, "Slayer_Engine.dll.pending")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(temporary).use { output -> input.copyTo(output) }
+                        } ?: throw IOException("Android could not read the selected DLL.")
+                        if (!temporary.isFile || temporary.length() == 0L) {
+                            temporary.delete()
+                            throw IOException("The selected DLL is empty.")
+                        }
+                        try {
+                            Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                        } catch (_: AtomicMoveNotSupportedException) {
+                            Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        }
+                        destination.absolutePath
+                    }
+                    NativeBridge.deliverAndroidSlayerEngineFile(enginePath, "")
+                    snackbarHostState.showSnackbar("Slayer engine copied into Radiant's private storage.")
+                } catch (error: Exception) {
+                    NativeBridge.deliverAndroidSlayerEngineFile("", error.message ?: "Could not copy Slayer_Engine.dll.")
+                    snackbarHostState.showSnackbar(error.message ?: "Could not copy Slayer_Engine.dll.")
+                }
+            }
+        }
+    }
+
     val soundFontLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             NativeBridge.deliverAndroidSoundFont("", "")
@@ -655,6 +691,7 @@ private fun RadiantApp() {
                         missingSampleFileLauncher.launch(arrayOf("*/*"))
                     }
                 }
+                9 -> slayerEngineFileLauncher.launch(arrayOf("*/*"))
                 8 -> {
                     val rememberedTree = projectPreferences.getString("missing_sample_tree_uri", null)
                         ?.let(Uri::parse)
