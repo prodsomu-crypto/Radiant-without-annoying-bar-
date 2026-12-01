@@ -17,6 +17,8 @@
 
 #include <cstring>
 #include <functional>
+#include <atomic>
+#include <mutex>
 
 #include "core/DrumSynthLive.h"
 #include "core/FlSynths.h"
@@ -74,6 +76,32 @@
 
 namespace lynx
 {
+namespace
+{
+std::atomic<bool> androidSlayerFileRequest { false };
+std::mutex androidSlayerFileMutex;
+std::function<void (const std::string&, const std::string&)> androidSlayerFileCallback;
+}
+
+void requestAndroidSlayerEngineFile (std::function<void (const std::string&, const std::string&)> onPicked)
+{
+    { std::lock_guard<std::mutex> lock (androidSlayerFileMutex); androidSlayerFileCallback = std::move (onPicked); }
+    androidSlayerFileRequest.store (true, std::memory_order_release);
+}
+
+bool takeAndroidSlayerEngineFileRequest() noexcept
+{
+    return androidSlayerFileRequest.exchange (false, std::memory_order_acq_rel);
+}
+
+void deliverAndroidSlayerEngineFile (const std::string& path, const std::string& error)
+{
+    std::function<void (const std::string&, const std::string&)> callback;
+    { std::lock_guard<std::mutex> lock (androidSlayerFileMutex); callback = std::move (androidSlayerFileCallback); }
+    if (callback)
+        callback (path, error);
+}
+
 namespace
 {
 // Which channel a page edits (round 164f): a Channel Rack channel, or the generator of a Patcher node found through
@@ -528,7 +556,8 @@ public:
         // round 168q: the engines that run FL's own files say so when this computer lacks them
         engineFilesMissing = ((kepler || keplerExo) && ! keplerDllUsable (def.samplePath))
                           || (transistorBass && ! transistorBassDllUsable (def.samplePath))
-                          || (sawer && sawerReadTable (def.samplePath).empty());
+                          || (sawer && sawerReadTable (def.samplePath).empty())
+                           || (slayer && ! slayerDllUsable (def.samplePath));
         sytrus = def.instrument == InstrumentKind::sytrus;
         // DrumSynth Live: the patch on the key selected in FL's editor (raw FL values)
         if (drumsynth)
@@ -1147,6 +1176,38 @@ public:
             addAndMakeVisible (sampleButton);
             resized(); // (setSize above laid the page out before the button existed)
         }
+
+        // FL Slayer's engine is selected on demand on Android and retained in app-private storage.
+       #if JUCE_ANDROID
+        if (slayer)
+        {
+            sampleButton.setButtonText (tr ("Load Slayer engine..."));
+            ui::setHint (sampleButton, engineFilesMissing ? tr ("Choose the compatible Slayer_Engine.dll once; Radiant keeps a private copy")
+                                                          : tr ("Slayer engine is available in Radiant's private storage"));
+            sampleButton.onClick = [this] {
+                requestAndroidSlayerEngineFile ([enginePtr = &engine, channel = ref] (const std::string& path, const std::string& error) {
+                    if (! error.empty())
+                    {
+                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("FL Slayer"), juce::String::fromUTF8 (error.c_str()));
+                        return;
+                    }
+                    if (path.empty())
+                        return;
+                    if (! slayerDllUsable (path))
+                    {
+                        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("FL Slayer"),
+                                                                tr ("That file is not a compatible Slayer_Engine.dll."));
+                        return;
+                    }
+                    channel.edit (*enginePtr, [path] (ChannelDef& d) { d.samplePath = path; });
+                });
+            };
+            addAndMakeVisible (sampleButton);
+            resized();
+            if (engineFilesMissing)
+                sampleButton.onClick();
+        }
+       #endif
 
         // FL's arrangement of the plugin's page (core/PluginLayout.cpp): the knobs at FL's places, faders and
         // switches drawn by the panel
