@@ -5,8 +5,12 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(LYNX_BUILD_APP OFF CACHE BOOL "Do not build the desktop application from Android" FORCE)
-add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../../ ${CMAKE_CURRENT_BINARY_DIR}/lynx)
+if(NOT TARGET lynx_core)
+    set(LYNX_BUILD_APP OFF CACHE BOOL "Do not build the desktop application from Android" FORCE)
+    add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../../ ${CMAKE_CURRENT_BINARY_DIR}/lynx)
+endif()
+
+option(RADIANT_BUILD_ANDROID_JNI "Build Radiant's standalone Android JNI library" ON)
 set(RADIANT_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../..")
 
 include(FetchContent)
@@ -208,19 +212,21 @@ target_link_libraries(radiant_app PUBLIC
     juce::juce_dsp
     juce::juce_opengl)
 
-add_library(radiant SHARED RadiantJni.cpp)
-target_compile_definitions(radiant PRIVATE
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JUCE_USE_ANDROID_OPENSLES=0
-    JUCE_USE_ANDROID_OBOE=1
-    JUCE_APPLICATION_NAME_STRING="Radiant"
-    JUCE_APPLICATION_VERSION_STRING="0.1.0")
-target_link_libraries(radiant PRIVATE
-    radiant_app
-    lynx_core
-    juce::juce_audio_utils
-    juce::juce_audio_processors
-    juce::juce_dsp
-    juce::juce_opengl
-    log android EGL GLESv3)
+if(RADIANT_BUILD_ANDROID_JNI)
+    add_library(radiant SHARED RadiantJni.cpp)
+    target_compile_definitions(radiant PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_USE_ANDROID_OPENSLES=0
+        JUCE_USE_ANDROID_OBOE=1
+        JUCE_APPLICATION_NAME_STRING="Radiant"
+        JUCE_APPLICATION_VERSION_STRING="0.1.0")
+    target_link_libraries(radiant PRIVATE
+        radiant_app
+        lynx_core
+        juce::juce_audio_utils
+        juce::juce_audio_processors
+        juce::juce_dsp
+        juce::juce_opengl
+        log android EGL GLESv3)
+endif()
