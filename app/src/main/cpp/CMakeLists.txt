@@ -70,6 +70,197 @@ if(ANDROID)
     
 endif()
 
+# JUCE's AFontMatcher API was introduced in Android 29. JUCE's
+# __builtin_available checks do not suppress NDK availability diagnostics when
+# the native library is compiled against Honeydew's minSdk (26). Keep the API-29
+# implementation on API-29+ builds and compile JUCE's existing Roboto fallback
+# on older Android targets instead of raising minSdk or linking unavailable APIs.
+if(ANDROID)
+    set(RADIANT_JUCE_ANDROID_FONT_SOURCE
+        "${juce_SOURCE_DIR}/modules/juce_graphics/native/juce_Fonts_android.cpp")
+    if(NOT EXISTS "${RADIANT_JUCE_ANDROID_FONT_SOURCE}")
+        message(FATAL_ERROR "Could not find JUCE Android font source: ${RADIANT_JUCE_ANDROID_FONT_SOURCE}")
+    endif()
+
+    file(READ "${RADIANT_JUCE_ANDROID_FONT_SOURCE}" _radiant_juce_android_font_source)
+    string(REPLACE "\r\n" "\n" _radiant_juce_android_font_source "${_radiant_juce_android_font_source}")
+
+    set(_radiant_juce_font_fallback_upstream [=[        if (__builtin_available (android 29, *))
+            return matchWithAFontMatcher (text, language);
+
+        // The font-fallback API is only available on Android API level 29+
+        jassertfalse;
+        return {};]=])
+    set(_radiant_juce_font_fallback_fixed [=[#if __ANDROID_API__ >= 29
+        if (__builtin_available (android 29, *))
+            return matchWithAFontMatcher (text, language);
+#endif
+
+        // JUCE's fallback API is unavailable below Android 29.
+        jassertfalse;
+        return {};]=])
+
+    set(_radiant_juce_font_system_upstream [=[        if (__builtin_available (android 29, *))
+            return findSystemTypefaceWithMatcher();
+
+        return from (FontOptions{}.withName ("Roboto"));]=])
+    set(_radiant_juce_font_system_fixed [=[#if __ANDROID_API__ >= 29
+        if (__builtin_available (android 29, *))
+            return findSystemTypefaceWithMatcher();
+#endif
+        return from (FontOptions{}.withName ("Roboto"));]=])
+
+    set(_radiant_juce_font_matchers_upstream [=[    static __INTRODUCED_IN (29) Typeface::Ptr fromMatchedFont (AFont* matched)
+    {
+        if (matched == nullptr)
+        {
+            // Unable to find any matching fonts. This should never happen - in the worst case,
+            // we should at least get a font with the tofu character.
+            jassertfalse;
+            return {};
+        }
+
+        const File matchedFile { AFont_getFontFilePath (matched) };
+        const auto matchedIndex = AFont_getCollectionIndex (matched);
+
+        auto* cache = TypefaceFileCache::getInstance();
+
+        if (cache == nullptr)
+            return {}; // Perhaps we're shutting down
+
+        return cache->get ({ matchedFile, (int) matchedIndex }, &loadCompatibleFont);
+    }
+
+    static __INTRODUCED_IN (29) Typeface::Ptr findSystemTypefaceWithMatcher()
+    {
+        using AFontMatcherPtr = std::unique_ptr<AFontMatcher, FunctionPointerDestructor<AFontMatcher_destroy>>;
+        using AFontPtr = std::unique_ptr<AFont, FunctionPointerDestructor<AFont_close>>;
+
+        constexpr uint16_t testString[] { 't', 'e', 's', 't' };
+
+        const AFontMatcherPtr matcher { AFontMatcher_create() };
+        const AFontPtr matched { AFontMatcher_match (matcher.get(),
+                                                     "system-ui",
+                                                     testString,
+                                                     std::size (testString),
+                                                     nullptr) };
+
+        return fromMatchedFont (matched.get());
+    }
+
+    __INTRODUCED_IN (29) Typeface::Ptr matchWithAFontMatcher (const String& text, const String& language) const
+    {
+        using AFontMatcherPtr = std::unique_ptr<AFontMatcher, FunctionPointerDestructor<AFontMatcher_destroy>>;
+        using AFontPtr = std::unique_ptr<AFont, FunctionPointerDestructor<AFont_close>>;
+
+        const AFontMatcherPtr matcher { AFontMatcher_create() };
+
+        const auto weight = hb_style_get_value (hbFont.get(), HB_STYLE_TAG_WEIGHT);
+        const auto italic = hb_style_get_value (hbFont.get(), HB_STYLE_TAG_ITALIC) != 0.0f;
+        AFontMatcher_setStyle (matcher.get(), (uint16_t) weight, italic);
+
+        AFontMatcher_setLocales (matcher.get(), language.toRawUTF8());
+
+        const auto utf16 = text.toUTF16();
+
+        const AFontPtr matched { AFontMatcher_match (matcher.get(),
+                                                     readFontName (hb_font_get_face (hbFont.get()),
+                                                                   HB_OT_NAME_ID_FONT_FAMILY,
+                                                                   nullptr).toRawUTF8(),
+                                                     unalignedPointerCast<const uint16_t*> (utf16.getAddress()),
+                                                     (uint32_t) (utf16.findTerminatingNull().getAddress() - utf16.getAddress()),
+                                                     nullptr) };
+
+        return fromMatchedFont (matched.get());
+    }]=])
+    set(_radiant_juce_font_matchers_fixed [=[#if __ANDROID_API__ >= 29
+    static __INTRODUCED_IN (29) Typeface::Ptr fromMatchedFont (AFont* matched)
+    {
+        if (matched == nullptr)
+        {
+            // Unable to find any matching fonts. This should never happen - in the worst case,
+            // we should at least get a font with the tofu character.
+            jassertfalse;
+            return {};
+        }
+
+        const File matchedFile { AFont_getFontFilePath (matched) };
+        const auto matchedIndex = AFont_getCollectionIndex (matched);
+
+        auto* cache = TypefaceFileCache::getInstance();
+
+        if (cache == nullptr)
+            return {}; // Perhaps we're shutting down
+
+        return cache->get ({ matchedFile, (int) matchedIndex }, &loadCompatibleFont);
+    }
+
+    static __INTRODUCED_IN (29) Typeface::Ptr findSystemTypefaceWithMatcher()
+    {
+        using AFontMatcherPtr = std::unique_ptr<AFontMatcher, FunctionPointerDestructor<AFontMatcher_destroy>>;
+        using AFontPtr = std::unique_ptr<AFont, FunctionPointerDestructor<AFont_close>>;
+
+        constexpr uint16_t testString[] { 't', 'e', 's', 't' };
+
+        const AFontMatcherPtr matcher { AFontMatcher_create() };
+        const AFontPtr matched { AFontMatcher_match (matcher.get(),
+                                                     "system-ui",
+                                                     testString,
+                                                     std::size (testString),
+                                                     nullptr) };
+
+        return fromMatchedFont (matched.get());
+    }
+
+    __INTRODUCED_IN (29) Typeface::Ptr matchWithAFontMatcher (const String& text, const String& language) const
+    {
+        using AFontMatcherPtr = std::unique_ptr<AFontMatcher, FunctionPointerDestructor<AFontMatcher_destroy>>;
+        using AFontPtr = std::unique_ptr<AFont, FunctionPointerDestructor<AFont_close>>;
+
+        const AFontMatcherPtr matcher { AFontMatcher_create() };
+
+        const auto weight = hb_style_get_value (hbFont.get(), HB_STYLE_TAG_WEIGHT);
+        const auto italic = hb_style_get_value (hbFont.get(), HB_STYLE_TAG_ITALIC) != 0.0f;
+        AFontMatcher_setStyle (matcher.get(), (uint16_t) weight, italic);
+
+        AFontMatcher_setLocales (matcher.get(), language.toRawUTF8());
+
+        const auto utf16 = text.toUTF16();
+
+        const AFontPtr matched { AFontMatcher_match (matcher.get(),
+                                                     readFontName (hb_font_get_face (hbFont.get()),
+                                                                   HB_OT_NAME_ID_FONT_FAMILY,
+                                                                   nullptr).toRawUTF8(),
+                                                     unalignedPointerCast<const uint16_t*> (utf16.getAddress()),
+                                                     (uint32_t) (utf16.findTerminatingNull().getAddress() - utf16.getAddress()),
+                                                     nullptr) };
+
+        return fromMatchedFont (matched.get());
+    }
+#endif]=])
+
+    foreach(_pair IN ITEMS
+            "_radiant_juce_font_fallback_upstream|_radiant_juce_font_fallback_fixed"
+            "_radiant_juce_font_system_upstream|_radiant_juce_font_system_fixed"
+            "_radiant_juce_font_matchers_upstream|_radiant_juce_font_matchers_fixed")
+        string(REPLACE "|" ";" _pair_parts "${_pair}")
+        list(GET _pair_parts 0 _old_var)
+        list(GET _pair_parts 1 _new_var)
+        string(FIND "${_radiant_juce_android_font_source}" "${${_old_var}}" _old_pos)
+        string(FIND "${_radiant_juce_android_font_source}" "${${_new_var}}" _new_pos)
+        if(_new_pos EQUAL -1)
+            if(_old_pos EQUAL -1)
+                message(FATAL_ERROR "JUCE Android font source changed; review the API-29 compatibility patch")
+            endif()
+            string(REPLACE "${${_old_var}}" "${${_new_var}}"
+                           _radiant_juce_android_font_source
+                           "${_radiant_juce_android_font_source}")
+        endif()
+    endforeach()
+
+    file(WRITE "${RADIANT_JUCE_ANDROID_FONT_SOURCE}" "${_radiant_juce_android_font_source}")
+endif()
+
 set(RADIANT_ANDROID_APP_SOURCES
     src/platform/FileTypes.cpp
     src/platform/CrashGuard.cpp
