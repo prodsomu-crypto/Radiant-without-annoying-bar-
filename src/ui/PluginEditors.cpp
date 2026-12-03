@@ -2040,14 +2040,20 @@ public:
     // the live meter `output` of this slot's effect (published by the audio thread; 0 when not playing)
     float liveMeter (int output) const
     {
+        // A mixer-slot editor reads the same meter bank as the rack renderer. This is
+        // also the host bridge used by Honeydew, whose off-screen engine has no live
+        // node->running processor. Patcher node editors still read their own instance.
+        const auto* times = engine.getProcessTimes();
+        const auto key = (std::size_t) (track * maxEffectSlots + slot) * ProcessTimes::meterOutputs + (std::size_t) juce::jlimit (0, ProcessTimes::meterOutputs - 1, output);
+        if (! node.locate)
+            return times != nullptr && key < times->effectMeters.size()
+                ? times->effectMeters[key].load (std::memory_order_relaxed) : 0.0f;
         if (node.running)
         {
             const auto fx = node.running();
             return fx != nullptr ? fx->controlOutput (output) : 0.0f;
         }
-        const auto* times = engine.getProcessTimes();
-        const auto key = (std::size_t) (track * maxEffectSlots + slot) * ProcessTimes::meterOutputs + (std::size_t) juce::jlimit (0, ProcessTimes::meterOutputs - 1, output);
-        return times != nullptr && key < times->effectMeters.size() ? times->effectMeters[key].load (std::memory_order_relaxed) : 0.0f;
+        return 0.0f;
     }
 
     // the captions of a radio's options (Gross Beat: the slot names saved in the state)
