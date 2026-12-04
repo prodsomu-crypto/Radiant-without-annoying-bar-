@@ -157,6 +157,11 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("embedded child menu local hit testing" "LYNX patch (round 176): child menu local hit testing"
             "window.reallyContains (localMousePos, true)"
             "window.containsMenuPoint (localMousePos) /* LYNX patch (round 176): child menu local hit testing */")
+
+        # Android touch has no hover dwell; a tap on a highlighted submenu row must open its child immediately.
+        lynx_juce_fix("Android submenu tap opens child" "LYNX patch (Honeydew): Android tap opens child submenu"
+            "        mouseUpCanTrigger |= true;|NL|    }"
+            "        mouseUpCanTrigger |= true;|NL||NL|       #if JUCE_ANDROID|NL|        // On touch devices a tap is the submenu gesture; do not require JUCE's hover delay.|NL|        if (currentChild != nullptr && hasActiveSubMenu (currentChild->item))|NL|            showSubMenuFor (currentChild);|NL|       #endif|NL|    }")
     elseif(file MATCHES "juce_Direct2DImage_windows.cpp$")
         lynx_juce_fix("image contexts without readback" "LYNX patch (round 174e2): no readback flag"
             "/*  Returns new software bitmap storage with content matching the provided hardware bitmap. */"
