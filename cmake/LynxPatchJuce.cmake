@@ -138,6 +138,25 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("menu accelerator keys" "LYNX patch (round 170a): accelerator letters"
             "            dismissMenu (nullptr);|NL|        }|NL|        else|NL|        {|NL|            return false;|NL|        }"
             "            dismissMenu (nullptr);|NL|        }|NL|        else if (! lynxMenuMnemonic (key)) // LYNX patch (round 170a): accelerator letters|NL|        {|NL|            return false;|NL|        }")
+
+        // Embedded JUCE menus are children of the off-screen plugin editor. A submenu may extend
+        // beyond that editor's bounds; reallyContains() rejects it because it also tests ancestors.
+        // Keep MenuWindow hit-testing in its own bounds so every level in the popup tree remains usable.
+        lynx_juce_fix("embedded child menu bounds" "LYNX patch (round 176): embedded child menu bounds"
+            "    bool windowIsStillValid()"
+            "    // LYNX patch (round 176): embedded child menus can extend beyond the plugin editor bounds.|NL|    bool containsMenuPoint (Point<int> localPosition) const noexcept|NL|    {|NL|        return getLocalBounds().contains (localPosition);|NL|    }|NL||NL|    bool windowIsStillValid()")
+
+        lynx_juce_fix("embedded child menu event hit testing" "LYNX patch (round 176): child menu event hit testing"
+            "        mouseWasOver |= reallyContains (getLocalPoint (nullptr, e.getScreenPosition()), true);"
+            "        mouseWasOver |= containsMenuPoint (getLocalPoint (nullptr, e.getScreenPosition()));")
+
+        lynx_juce_fix("embedded child menu source hit testing" "LYNX patch (round 176): child menu source hit testing"
+            "window.reallyContains (window.getLocalPoint (nullptr, source.getScreenPosition()).roundToInt(), true)"
+            "window.containsMenuPoint (window.getLocalPoint (nullptr, source.getScreenPosition()).roundToInt())")
+
+        lynx_juce_fix("embedded child menu local hit testing" "LYNX patch (round 176): child menu local hit testing"
+            "window.reallyContains (localMousePos, true)"
+            "window.containsMenuPoint (localMousePos)")
     elseif(file MATCHES "juce_Direct2DImage_windows.cpp$")
         lynx_juce_fix("image contexts without readback" "LYNX patch (round 174e2): no readback flag"
             "/*  Returns new software bitmap storage with content matching the provided hardware bitmap. */"
