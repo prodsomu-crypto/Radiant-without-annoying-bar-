@@ -148,15 +148,15 @@ function(lynx_patch_juce_file file)
 
         lynx_juce_fix("embedded child menu event hit testing" "LYNX patch (round 176): child menu event hit testing"
             "        mouseWasOver |= reallyContains (getLocalPoint (nullptr, e.getScreenPosition()), true);"
-            "        mouseWasOver |= containsMenuPoint (getLocalPoint (nullptr, e.getScreenPosition()));")
+            "        mouseWasOver |= containsMenuPoint (getLocalPoint (nullptr, e.getScreenPosition())); // LYNX patch (round 176): child menu event hit testing")
 
         lynx_juce_fix("embedded child menu source hit testing" "LYNX patch (round 176): child menu source hit testing"
             "window.reallyContains (window.getLocalPoint (nullptr, source.getScreenPosition()).roundToInt(), true)"
-            "window.containsMenuPoint (window.getLocalPoint (nullptr, source.getScreenPosition()).roundToInt())")
+            "window.containsMenuPoint (window.getLocalPoint (nullptr, source.getScreenPosition()).roundToInt()) // LYNX patch (round 176): child menu source hit testing")
 
         lynx_juce_fix("embedded child menu local hit testing" "LYNX patch (round 176): child menu local hit testing"
             "window.reallyContains (localMousePos, true)"
-            "window.containsMenuPoint (localMousePos)")
+            "window.containsMenuPoint (localMousePos) /* LYNX patch (round 176): child menu local hit testing */")
     elseif(file MATCHES "juce_Direct2DImage_windows.cpp$")
         lynx_juce_fix("image contexts without readback" "LYNX patch (round 174e2): no readback flag"
             "/*  Returns new software bitmap storage with content matching the provided hardware bitmap. */"
